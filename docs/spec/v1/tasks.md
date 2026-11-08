@@ -6,48 +6,50 @@
 
 - [x] 完整阅读 `xt-line/docs/工程准则.md` 与本仓既有 requirements/design/tasks。
 - [x] 只读核对 pm-platform 的 `pm.project_list`、`pm.issue_list`、`pm.issue_get` 最新 Spec/contract，以及 cd-platform 的 `build.list`/`publish.list`、test-platform 的 `test.list` 最新 Spec/README。
-- [x] 确认 team-service `127.0.0.1:8900` 当前不可连接；规范为 `unknown/unavailable` 非阻塞降级。
+- [x] 依据 team-service README 确认实际 MCP URL 为 `http://127.0.0.1:8900`（无 `/mcp`）、tool 为 `snapshot({})`；当前不可连接，agents/blockers 为 unknown 且整体 partial。
 - [x] 在现有三份文档内前置唯一当前 M0，保留原完整 Gateway 内容为 future candidate，不新增重复 Spec 或顶层项目。
-- [x] 冻结 loopback-only Go 标准库 Gateway、单一 `polyforge.status`、REST drill-down、embed 原生 Web、静态 inventory、确定性 overview、证据等级、失败/超时和无模型验收。
+- [x] 冻结 loopback-only Gateway、固定 Go SDK v1.8.0 MCP server/client、单一 `polyforge.status`、REST drill-down、embed 原生 Web、严格 JSON inventory、确定性 overview、证据等级、失败/超时和无模型验收。
 - [x] 明确事实字段继续由 PM/CD/Test/team/Git owner 管理，本仓不提前修改 schema。
 - [x] 写入现状矩阵：PM 尚未看到 server/MCP 运行；build/publish/test 现有 3 tool、list 正在实现；team MCP 本机不可用；本仓没有 Gateway 代码、`SKILL.md` 或真实 Web 入口。
-- [ ] polyforge 架构 review 当前三份 Spec，并裁决下方“待架构裁决”。
-- [ ] review 明确放行前不得创建 Gateway/Web/Skill、fixture、validator 或运行时配置。
+- [x] polyforge 架构完成接缝 review，M0-G/M0-K 方向放行并给出本节固定裁决。
+- [ ] 本 follow-up Spec commit 经架构确认前，不得创建 Gateway/Web/Skill、fixture、validator 或运行时配置。
 
 本阶段验收仅为 Markdown/术语/交叉引用一致性、`git diff --check`、写入范围和本地 spec-only commit；不运行业务构建，不声明任何 MCP 集成已完成。
 
-## 待架构裁决
+## 接缝裁决（已确定）
 
-1. Gateway 的最小 streamable HTTP MCP 采用纯标准库实现时，固定哪个 MCP protocol version；M0 不引入官方 Go SDK。
-2. PM 只读 MCP 若要求调用凭据，Gateway 从哪个宿主安全接口或环境变量名读取；凭据不能进入 inventory、Web、日志或 overview。
-3. portfolio 是否始终遍历全部 PM cursor 页；当前规范选择全遍历以保证精确计数，若大数据量需要上限必须同时裁决 count 语义。
-4. build commit 在多个配置 repo 中存在时是否允许 inventory 增加 owner 提供的稳定 repo identity；未裁决前保持 ambiguous，不靠路径名或 target 名推断。
-5. team-service snapshot 的正式只读 tool 名、输入和字段。当前不可用，不允许本仓先造契约。
-6. 薄 `polyforge.status` Skill 的正式 manifest 与安装路径；当前仓没有 `SKILL.md`，不猜宿主格式。
+1. MCP server/client 统一使用 `github.com/modelcontextprotocol/go-sdk v1.8.0`，不手写协议；业务、HTTP 和 Web 仍用标准库。
+2. team-service 使用 `http://127.0.0.1:8900` 的 `snapshot({})`，是 agent/blocker 自述的唯一来源与核心分区。
+3. PM 只拥有任务状态/assignee；当前 loopback MCP 无 auth，不定义凭据注入，也不读取 blocker。
+4. inventory 是 `DisallowUnknownFields` 的严格 JSON，source 对象只有两个字段，project 对象只有四个字段。
+5. PM 每类分页最多 10 页、每页 `limit=100`；提前停止即 truncated/partial 且 count unknown。
+6. 任一配置来源 unavailable/partial/truncated 都使 overall partial；只有全部完整才 complete，无任何动态事实才 unavailable。
+7. 多 repo commit 命中保持 ambiguous，不增加 repo identity；`project_id` 是稳定身份。
+8. 薄 Skill 固定 `skills/polyforge-status/SKILL.md`，实现时遵循当前环境 `skill-creator` 指令并验证。
 
 ## M0-F：事实源前置条件（各 owner，先完成）
 
-- [ ] PM owner 交付并真实运行 `pm.project_list`、`pm.issue_list`、`pm.issue_get`；raw MCP client 验证 schema、分页、blocker provenance 和安全错误。
+- [ ] PM owner 交付并真实运行 `pm.project_list`、`pm.issue_list`、`pm.issue_get`；官方 Go SDK client 验证 schema、分页、任务状态/assignee 和安全错误。PM 不提供 blocker。
 - [ ] CD owners 完成并验证 `build.list`、`publish.list`；Test owner 完成并验证 `test.list`。Gateway 不复制临时实现。
-- [ ] team-service 可用时确认 snapshot tool 契约；不可用不阻塞 M0-G，但对应字段保持 unknown。
+- [ ] team-service 可用时用官方 Go SDK client 调通 `snapshot({})`；不可用不阻塞 M0-G 实现，但 agents/blockers 保持 unknown、整体 partial。
 - [ ] 记录每个真实 endpoint 的精确调用结果；默认地址、已有三 tool 或 Spec 均不能替代运行证据。
 
 ## M0-G：轻量 Gateway、MCP 与原生 Web（事实源后，架构放行后）
 
-- [ ] 建立最小 Go module 与 `cmd/polyforge-gateway` 单一装配点；仅标准库，启动拒绝非 loopback listen、坏 inventory、含凭据 URL 与非 Git repo path。
-- [ ] 实现受 body/时间限制的 streamable HTTP MCP client、PM 全分页、blocked issue detail、build/publish/test list 和可选 team snapshot。
+- [ ] 建立最小 Go module 与 `cmd/polyforge-gateway` 单一装配点；固定 Go SDK v1.8.0 为唯一非标准库依赖，启动拒绝非 loopback listen、非严格 JSON inventory、含凭据 URL 与非 Git repo path。
+- [ ] 用固定 SDK client 实现受 body/时间限制的事实源读取；project_list 链与每项目 issue_list 链各至多 10 页、每页 100，issue_get 不读 blocker；build/publish/test list；team `snapshot({})` 核心分区。
 - [ ] 实现参数化只读 Git adapter：HEAD、branch/detached、dirty、最近 commit 与 commit existence；不经 shell。
-- [ ] 实现唯一 overview use case 与 `polyforge.overview.v1`：确定性计数/排序、commit/digest 关联、verified/self_report/stale/unknown、来源、更新时间、partial/unavailable。
-- [ ] 暴露 `POST /mcp`，只注册 read-only/idempotent `polyforge.status`，输入仅 optional `project_id`；实现 `initialize`、`tools/list`、`tools/call` 与安全错误。
+- [ ] 实现唯一 overview use case 与 `polyforge.overview.v1`：PM task/assignee verified、team agent/blocker self_report、确定性计数/排序、commit/digest 关联、stale/unknown、来源、更新时间和严格 overall 完整性。
+- [ ] 用固定 SDK stateless streamable HTTP handler 暴露 `POST /mcp`，只注册 read-only/idempotent `polyforge.status`，输入仅 optional `project_id`；不手写 JSON-RPC/session/protocol negotiation。
 - [ ] 暴露 `GET /api/v1/overview`、`GET /api/v1/projects/{project_id}`、`GET /healthz`；三个入口复用同一 use case，no-store、无 CORS。
 - [ ] 新增 `web/index.html`、`web/app.js`、`web/styles.css` 并用 `go:embed` 服务；不引 React/Vite/Tailwind/Radix/npm。
 - [ ] Web 展示项目、owner、任务、agent/assignee、blocker 自述、build/publish/test、Git、source health、updated/observed time、evidence ref 和项目钻取；不展示百分比或假成功。
 
 ## M0-K：薄 Skill 与结构化验收（Gateway 后）
 
-- [ ] 按架构确认的宿主格式创建一个薄 `polyforge.status` Skill；只调用 Gateway tool、传 optional `project_id`、组织 Leader 报告与追问，不复制事实查询或动态状态。
+- [ ] 使用当前环境 `skill-creator` 指令创建 `skills/polyforge-status/SKILL.md` 并运行其 validator；Skill 只调用 Gateway tool、传 optional `project_id`、组织中文 Leader 报告与追问，不复制事实查询或动态状态。
 - [ ] 固定 MCP fixtures 与临时 Git repo 覆盖 empty/full/self-report/partial/truncated/corrupt/ambiguous/dirty/deterministic；不调用付费模型。
-- [ ] raw MCP client 验证 initialize/list/call；`httptest` 验证 MCP structured content 与两个 REST 的 overview 深度等价。
+- [ ] 固定 Go SDK client 验证 initialize/list/call；`httptest` 验证 MCP structured content 与两个 REST 的 overview 深度等价。
 - [ ] Web 只做 embed/静态/API 契约检查；不截图、录屏或浏览器取证，视觉由用户验收。
 - [ ] 只在真实 endpoint 调用成功后声明来源 integrated；team 仍不可用时如实报告 unknown。
 - [ ] 运行相关 Go 测试和静态检查后本地 commit；禁止 push、建分支或 amend。

@@ -8,11 +8,11 @@
 
 当前核心是一个本仓实现的轻量只读 Gateway：它通过静态 inventory 直接读取各领域实际 MCP 与配置仓库的本机 Git 证据，使用一个确定性 overview use case 同时服务 MCP、REST 和原生 Web。跨域 Skill 降为薄入口，只调用 Gateway 的 `polyforge.status` 并组织 Leader 问法、报告和继续追问。
 
-- 服务使用 Go 1.27.3 标准库，默认仅监听 `127.0.0.1:8930`；配置必须仍是 IP loopback。M0 无鉴权，因此拒绝 wildcard、LAN 或公网监听。
+- 服务使用 Go 1.27.3；业务、HTTP 与 Web 使用标准库，MCP server/client 统一固定 `github.com/modelcontextprotocol/go-sdk v1.8.0`。默认仅监听 `127.0.0.1:8930`；配置必须仍是 IP loopback。M0 无鉴权，因此拒绝 wildcard、LAN 或公网监听。
 - M0 不使用 PostgreSQL、Registry、Agent Service、模型调用或 mako-core，不存动态事实、不做后台轮询、不触发 build/test/publish、不写 PM、不分发任务。
 - Gateway 直接消费 `pm.project_list`、`pm.issue_list`、`pm.issue_get`、`build.list`、`publish.list`、`test.list` 与 team-service snapshot；字段仍归各事实源，本仓只做受控读取、投影、计数、关联和部分可用。
 - Git 只读采集配置仓库的 HEAD、branch/detached、dirty、最近 commit 时间/主题与观察时间；不得 fetch、checkout、reset、clean、commit 或 push。
-- 当前 team-service MCP 在本机不可用。团队/agent 分区必须显示 `unknown/unavailable`，仍完成其他来源，不依赖聊天记忆补值。
+- team-service 是 agent/阻塞自述的唯一来源，实际 MCP URL 是 `http://127.0.0.1:8900`，tool 为 `snapshot`、输入 `{}`。当前本机不可连接；Gateway 仍查询其他来源，但团队/agent/blocker 分区为 `unknown/unavailable`，整体只能是 `partial`，不得用 PM 或聊天记忆补值。
 - 本轮只修改现有三份 Spec。Gateway/Web/Skill 代码必须等待 polyforge 架构 review 明确放行。
 
 ### 0.2 对外接口与单一 schema
@@ -38,13 +38,13 @@ MCP tool 输入只有可选 `project_id`，不为来源或状态拆 tool：
 
 ### 0.3 最小静态 inventory
 
-inventory 只允许保存连接和定位配置，不保存项目状态、工作项、job、commit、健康结果或上次报告：
+inventory 是严格 JSON，使用标准库 decoder `DisallowUnknownFields`，只允许保存连接和定位配置，不保存项目状态、工作项、job、commit、健康结果或上次报告：
 
-- 每个事实源连接：稳定 `source_id` 与 MCP `endpoint`。
-- 每个项目：唯一且 URL-safe 的 `project_id`、`pm_project_key`、本机绝对 `repo_path`、稳定 `owner_ref`。
-- 密钥、token、账号资料缓存和动态显示名不得进入 inventory；凭据由宿主的安全凭据接口注入。
+- 每个事实源对象只有稳定 `source_id` 与 MCP `endpoint`；必须恰好配置 `pm|build|publish|test|team` 各一次。
+- 每个项目对象只有唯一且 URL-safe 的 `project_id`、`pm_project_key`、本机绝对 `repo_path`、稳定 `owner_ref`。
+- 密钥、token、账号资料缓存和动态显示名不得进入 inventory。当前 PM loopback MCP 无 auth，M0 不定义任何事实源凭据注入。
 - `owner_ref` 只是配置引用。PM 返回的 `owner_account_id` 仍是 owner 事实；两者不一致时并列显示并标记冲突，不互相覆盖。
-- inventory 中没有的 repo、PM key 或 endpoint 不允许猜测。配置缺失按对应字段 `unknown` 处理；重复 ID、非绝对 repo path、含凭据 URL、未知字段或非 loopback listen address 使 Gateway 启动失败。
+- inventory 中没有的 repo、PM key 或 endpoint 不允许猜测。缺少必需 source/project 字段、重复 ID、非绝对 repo path、含凭据 URL、未知字段或非 loopback listen address 都使 Gateway 启动失败；只有运行时事实响应缺字段才按对应动态字段 `unknown`。
 
 ### 0.4 现状矩阵
 
@@ -54,7 +54,7 @@ inventory 只允许保存连接和定位配置，不保存项目状态、工作�
 | build-service | 当前 3 个 tool 代码已实现；`build.list` 正在实现 | 默认地址不等于在线；以本次 `tools/list`/调用为准 |
 | publish-service | 当前 3 个 tool 代码已实现；`publish.list` 正在实现 | 同上 |
 | test-platform | 当前 3 个 tool 代码已实现；`test.list` 正在实现 | 同上 |
-| team-service | MCP 已有，但 `127.0.0.1:8900` 当前不可用 | `unknown/unavailable`，不阻塞其他分区 |
+| team-service | MCP URL `http://127.0.0.1:8900`，tool `snapshot({})` 已有，但当前不可用 | agent/blocker 为 `unknown/unavailable`，其他查询继续，整体 `partial` |
 | Gateway | 当前只有本 Spec，没有 Go server、MCP、REST 或 Web 入口 | M0 待架构放行后实现 |
 
 所有地址都只是配置或默认值，不是服务在线证据。仓内当前也没有 `SKILL.md` 或真实管理网页入口，不能以 Spec 或未来目录声明已交付。
@@ -63,11 +63,11 @@ inventory 只允许保存连接和定位配置，不保存项目状态、工作�
 
 | 信息 | 权威来源 | 报告等级 |
 |---|---|---|
-| 项目、owner、工作项、workflow status、更新时间 | `pm.*` 当前响应 | `verified`（平台已记录事实） |
-| blocker reason 与 reporter/source/time/session | `pm.*` 当前响应 | `self_report`，不得升级为实证 |
+| 项目、owner、工作项、workflow status、assignee、更新时间 | `pm.*` 当前响应 | `verified`（平台已记录事实） |
+| agent 最新动态、待转发、唤醒中、未读待裁决/阻塞自述 | team-service `snapshot({})` 当前响应 | `self_report`，不得升级为实证 |
 | build/publish/test job 状态、时间、产物摘要、evidence refs | 各自 `*.list` 当前响应 | `verified`（该事实源记录） |
 | HEAD、branch/detached、dirty、最近 commit | Gateway 在 inventory repo 上执行的参数化只读 Git 命令 | `verified`（本机观察） |
-| 团队成员/agent 状态 | team-service snapshot 当前响应 | 可用时 `verified`；当前为 `unknown/unavailable` |
+| team/agent/blocker 不可取得 | team-service unavailable/partial | `unknown` |
 | 缓存或事实源明确标记过期的数据 | 原响应及其时间 | `stale` |
 | 缺失、超时、截断、歧义、冲突或不可访问 | 无可靠事实 | `unknown` |
 
@@ -76,15 +76,15 @@ inventory 只允许保存连接和定位配置，不保存项目状态、工作�
 ### 0.6 必要查询与确定性
 
 1. Handler 校验可选 `project_id`，调用同一 overview use case，并记录 `observed_at`；HTTP/MCP 层不得做计数或关联。
-2. 调用 `pm.project_list` 并跟随 cursor 到结束；project scope 只选择配置的 PM key。逐项目调用 `pm.issue_list` 到结束；对明确 blocker 的工作项调用 `pm.issue_get` 补足详情 provenance。
+2. `pm.project_list` 一次请求链最多 10 页；每个项目的 `pm.issue_list` 请求链各最多 10 页；每页请求 owner 允许的最大 `limit=100`。到 10 页、cursor 重复、超时或来源 budget 用尽即停止，将 PM 标为 `truncated/partial`、相关总数置为 `unknown`。`pm.issue_get` 只在项目钻取需要 list 未提供的任务详情时按 key 调用，绝不读取或推导 agent/blocker。
 3. 分别调用 `build.list`、`publish.list`、`test.list`，固定 `limit=20`、省略 filters。三者互不阻塞；本仓不提前更改 owner schema。
 4. 对选中项目的 `repo_path` 执行参数化只读 Git 观察，取得 HEAD、branch/detached、dirty、最近 commit hash/time/subject 与命令时间。
-5. 尝试读取 team-service snapshot；失败只影响 team 分区。
+5. 调用 team-service `snapshot`，输入严格为空对象 `{}`；从当前快照投影 agent 最新动态、待转发/唤醒状态和未读待裁决/阻塞自述。失败时 agents/blockers 为 unknown，且整体为 partial。
 6. 用精确 key/digest/commit 相等关系做确定性关联和计数，生成结构化报告；最后才允许模型基于结构化字段写摘要。
 
 关联只能采用以下规则：build 的 `resolved_commit` 只有在恰好一个 inventory repo 中能验证为该 commit 时才关联项目；publish 的 source artifact digest 只有与 build artifact digest 精确相等才关联；test 的 artifact digest 只有与 build/publish artifact digest 精确相等才关联。缺字段、多个候选或不相等均为 `unknown/unlinked`，不得按名称、时间接近或模型判断关联。
 
-PM 项目/工作项计数只有在所有分页完成且没有坏页时才是精确值。job list 只有 `has_more=false` 时才能把匹配结果数称为该查询窗口内的完整计数；`has_more=true` 时只报告 `returned_count` 和截断状态。
+PM 项目/工作项计数只有在 10 页上限内自然到达 `next_cursor=null` 且没有坏页时才是精确值。job list 只有 `has_more=false` 时才能把匹配结果数称为该查询窗口内的完整计数；`has_more=true` 时只报告 `returned_count` 和截断状态。
 
 ### 0.7 `polyforge.overview.v1` 输出与继续追问
 
@@ -93,7 +93,8 @@ PM 项目/工作项计数只有在所有分页完成且没有坏页时才是精�
 - `schema_version`: 固定 `polyforge.overview.v1`。
 - `report`: `scope=portfolio|project`、可空 `project_id`、`observed_at`、`termination=completed|cancelled`、`overall_status=complete|partial|unavailable`。
 - `summary_facts`: 只包含已经确定性计算的 portfolio/project 计数及其 quality；未知值为 `null`，不以 0 代替。
-- `projects[]`: `project_id`、PM key/name、inventory owner ref、PM owner ID、任务总数及按 workflow status 计数、agent/assignee、明确 blocker 及 `self_report` provenance、最新可关联 build/publish/test、Git、项目 `updated_at`。
+- `projects[]`: `project_id`、PM key/name、inventory owner ref、PM owner ID、任务总数及按 workflow status 计数、PM assignee、最新可关联 build/publish/test、Git、项目 `updated_at`。
+- `team`: 只来自 `snapshot({})` 的 agent 最新动态、待转发/唤醒状态，以及显式 `问题|待裁决` 自述；`agents`/`blockers` 均带 `quality=self_report`。team 不提供稳定 project identity，本轮不得把消息猜测关联到某个项目。
 - `sources[]`: `source_id`、`status=available|partial|unavailable`、`observed_at`、`latest_source_updated_at`、`stale`、安全 `error_code`、是否截断。
 - `evidence[]`: 稳定 `evidence_id`、source/tool 或 Git command 类别、事实源返回的 evidence ref、实体 key/job ID/commit/digest、`observed_at`、`source_updated_at`、`quality=verified|self_report|stale|unknown`。
 - `unknowns[]` 与 `conflicts[]`: 指明缺什么、受影响字段和来源，不给推测值。
@@ -108,7 +109,7 @@ portfolio 返回所有已配置 `project_id`；project drill-down 只返回一�
 - 单页 schema 不合法、cursor 循环或实体 key 冲突时，将受影响来源标为 `contract_invalid`，丢弃不能信任的计数；不得以空数组伪装成功。
 - 来源部分成功时保留已验证实体，但相关总数为 `unknown`，并列出截断位置。旧结果不得跨调用缓存后冒充本次结果。
 - 所有事实源不可用时仍返回含 inventory、`sources[]` 与 `unknowns[]` 的 `overall_status=unavailable` 报告，不生成正常态摘要。
-- team-service 不可用永远是非阻塞降级；PM、CD、Test 或某个 repo 不可用也只影响其拥有字段。
+- 任一配置来源（含 team 与 Git repo）出现 `unavailable|partial|truncated` 或明确 stale，查询继续但 `overall_status=partial`；只有所有配置来源都完整才是 `complete`。没有任何动态事实时为 `unavailable`。
 
 ### 0.9 Web 要求
 
@@ -119,7 +120,7 @@ portfolio 返回所有已配置 `project_id`；project drill-down 只返回一�
 
 ### 0.10 M0 验收
 
-实现放行后，必须有不调用付费模型的结构化验收：固定 MCP fake/fixture、临时 Git repo 和不可用 team endpoint 直接测试 overview use case，并用真实 raw MCP client 与 `httptest` 验证 MCP/REST 是同一输出。至少覆盖空 portfolio、单项目多状态、blocker 自述不升级、分页、`has_more`、digest/commit 精确关联、歧义不关联、单源超时、坏 schema、team unavailable、dirty repo 和确定性。
+实现放行后，必须有不调用付费模型的结构化验收：固定 MCP fake/fixture、临时 Git repo 和不可用 team endpoint 直接测试 overview use case，并用官方 Go SDK MCP client 与 `httptest` 验证 MCP/REST 是同一输出。至少覆盖空 portfolio、单项目多状态、team blocker 自述不升级、PM 10 页上限/cursor 重复、`has_more`、digest/commit 精确关联、多 repo 命中歧义、单源超时、坏 schema、team unavailable、dirty repo 和确定性。
 
 Web 只做 HTML/JS 静态与 API 契约检查；不截图、录屏、浏览器取证。视觉最终由用户验收。薄 Skill 验收只证明它调用实际 `polyforge.status`、保留结构化事实并支持 project 追问；模型摘要不是门禁。
 
