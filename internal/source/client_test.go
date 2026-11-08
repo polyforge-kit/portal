@@ -59,6 +59,18 @@ func TestPMPageCapAndCorruptContract(t *testing.T) {
 	}
 }
 
+func TestPMMissingInventoryProjectCannotHaveCompleteIssueCount(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	reader := &LiveReader{Endpoints: map[string]string{"pm": "pm"}, Now: func() time.Time { return now }}
+	reader.Caller = callerFunc(func(_ context.Context, _ string, _ string, _ map[string]any, out any) error {
+		return assign(out, map[string]any{"items": []any{}, "next_cursor": nil, "has_more": false})
+	})
+	result := reader.ReadPM(context.Background(), []string{"MISSING"})
+	if result.Status.Status != "partial" || result.CompleteByKey["MISSING"] {
+		t.Fatalf("missing PM project was treated as a complete zero count: %+v", result)
+	}
+}
+
 func TestTimeoutHasStableErrorCode(t *testing.T) {
 	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	reader := &LiveReader{Endpoints: map[string]string{"publish": "publish"}, Now: func() time.Time { return now }}
@@ -94,8 +106,51 @@ func TestJobTruncationAndTeamSelfReport(t *testing.T) {
 		t.Fatalf("unexpected jobs: %+v", jobs)
 	}
 	team := reader.ReadTeam(context.Background())
-	if team.Status.Status != "available" || len(team.Agents) != 1 || len(team.Blockers) != 1 || team.Blockers[0].Type != "问题" {
+	if team.Status.Status != "available" || !team.AgentsComplete || !team.BlockersComplete || len(team.Agents) != 1 || len(team.Blockers) != 1 || team.Blockers[0].Type != "问题" {
 		t.Fatalf("unexpected team: %+v", team)
+	}
+}
+
+func TestJobOwnerIssuesKeepHealthyItemsButMarkSourcePartial(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	for _, test := range []struct {
+		name      string
+		issues    any
+		errorCode string
+	}{
+		{name: "reported owner issue", issues: []any{map[string]any{"job_id": "corrupt", "code": "corrupt_job_record"}}, errorCode: "owner_data_issue"},
+		{name: "malformed issues field", issues: map[string]any{"code": "not-an-array"}, errorCode: "contract_invalid"},
+		{name: "null issues field", issues: nil, errorCode: "contract_invalid"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reader := &LiveReader{Endpoints: map[string]string{"build": "build"}, Now: func() time.Time { return now }}
+			reader.Caller = callerFunc(func(_ context.Context, _ string, _ string, _ map[string]any, out any) error {
+				return assign(out, map[string]any{
+					"items":    []any{map[string]any{"job_id": "healthy", "target_id": "target", "state": "succeeded", "stage": "finished", "created_at": now, "updated_at": now, "evidence_refs": []any{}}},
+					"has_more": false,
+					"issues":   test.issues,
+				})
+			})
+			result := reader.ReadJobs(context.Background(), "build")
+			if result.Status.Status != "partial" || result.Status.ErrorCode == nil || *result.Status.ErrorCode != test.errorCode || len(result.Items) != 1 || result.Items[0].JobID != "healthy" {
+				t.Fatalf("owner issues were silently accepted or healthy item was lost: %+v", result)
+			}
+		})
+	}
+}
+
+func TestTeamPartialSnapshotKeepsCompleteAgentPartition(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	reader := &LiveReader{Endpoints: map[string]string{"team": "team"}, Now: func() time.Time { return now }}
+	reader.Caller = callerFunc(func(_ context.Context, _ string, _ string, _ map[string]any, out any) error {
+		return assign(out, map[string]any{"snapshot": map[string]any{
+			"agents":            []any{map[string]any{"agent_id": "agent-a", "last_msg_ts": int64(1000), "last_msg_type": "进度", "has_forward": false, "waking": false}},
+			"unread_by_channel": map[string]any{},
+		}})
+	})
+	result := reader.ReadTeam(context.Background())
+	if result.Status.Status != "partial" || result.Status.ErrorCode == nil || *result.Status.ErrorCode != "contract_invalid" || !result.AgentsComplete || result.BlockersComplete || len(result.Agents) != 1 {
+		t.Fatalf("valid agent partition was not preserved: %+v", result)
 	}
 }
 

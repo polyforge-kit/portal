@@ -130,14 +130,18 @@ func (s *Service) Run(ctx context.Context, projectID *string) (Overview, error) 
 		}
 
 		issues := pm.IssuesByProject[configured.PMProjectKey]
-		if pm.CompleteByKey[configured.PMProjectKey] {
+		if found && pm.CompleteByKey[configured.PMProjectKey] {
 			count := len(issues)
 			project.Work.Total = Count{Value: &count, Quality: "verified"}
 			totalWork += count
 		} else {
 			allCountsKnown = false
-			project.Work.Total = Count{Quality: "unknown", Reason: "pm_partial_or_truncated"}
-			result.Unknowns = append(result.Unknowns, Unknown{Field: "projects." + configured.ProjectID + ".work.total", SourceID: "pm", Reason: "pm_partial_or_truncated"})
+			reason := "pm_partial_or_truncated"
+			if !found {
+				reason = "pm_project_missing"
+			}
+			project.Work.Total = Count{Quality: "unknown", Reason: reason}
+			result.Unknowns = append(result.Unknowns, Unknown{Field: "projects." + configured.ProjectID + ".work.total", SourceID: "pm", Reason: reason})
 		}
 		assigneeCounts := map[string]int{}
 		for _, issue := range issues {
@@ -178,8 +182,15 @@ func (s *Service) Run(ctx context.Context, projectID *string) (Overview, error) 
 		result.SummaryFacts.WorkItemCountQuality = "verified"
 	}
 
-	if team.Status.Status == "available" {
-		result.Team = Team{Agents: AgentSection{Items: nonNilAgents(team.Agents), Quality: "self_report"}, Blockers: BlockerSection{Items: nonNilMessages(team.Blockers), Quality: "self_report"}}
+	agentsComplete := team.Status.Status == "available" || team.AgentsComplete
+	blockersComplete := team.Status.Status == "available" || team.BlockersComplete
+	if agentsComplete {
+		result.Team.Agents = AgentSection{Items: nonNilAgents(team.Agents), Quality: "self_report"}
+	} else {
+		result.Team.Agents = AgentSection{Items: []source.Agent{}, Quality: "unknown", Reason: "team_agents_unavailable"}
+	}
+	if blockersComplete {
+		result.Team.Blockers = BlockerSection{Items: nonNilMessages(team.Blockers), Quality: "self_report"}
 		for _, blocker := range team.Blockers {
 			id := blocker.ID
 			if id == "" {
@@ -188,7 +199,7 @@ func (s *Service) Run(ctx context.Context, projectID *string) (Overview, error) 
 			result.Evidence = append(result.Evidence, Evidence{EvidenceID: "team:blocker:" + id, SourceID: "team", Category: "tool:snapshot", EntityID: id, ObservedAt: team.Status.ObservedAt, Quality: "self_report"})
 		}
 	} else {
-		result.Team = Team{Agents: AgentSection{Items: []source.Agent{}, Quality: "unknown", Reason: "team_unavailable"}, Blockers: BlockerSection{Items: []source.Message{}, Quality: "unknown", Reason: "team_unavailable"}}
+		result.Team.Blockers = BlockerSection{Items: []source.Message{}, Quality: "unknown", Reason: "team_blockers_unavailable"}
 	}
 
 	for _, status := range result.Sources {
@@ -280,11 +291,7 @@ func linkByDigest(items, parents []source.Job, parentLinks map[string]link, item
 				}
 			}
 		}
-		if len(matches) > 1 {
-			result[item.JobID] = link{State: "ambiguous"}
-		} else {
-			result[item.JobID] = classify(matches)
-		}
+		result[item.JobID] = classify(matches)
 	}
 	return result
 }

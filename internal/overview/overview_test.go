@@ -102,6 +102,52 @@ func TestPartialTeamAndAmbiguousCommitStayExplicit(t *testing.T) {
 	}
 }
 
+func TestDuplicateDigestParentsInSameProjectStayLinked(t *testing.T) {
+	parents := []source.Job{{JobID: "b1", ArtifactSHA256: "same"}, {JobID: "b2", ArtifactSHA256: "same"}}
+	parentLinks := map[string]link{"b1": {State: "linked", ProjectID: "one"}, "b2": {State: "linked", ProjectID: "one"}}
+	items := []source.Job{{JobID: "publish", SourceSHA256: "same"}}
+	links := linkByDigest(items, parents, parentLinks, func(job source.Job) []string { return []string{job.SourceSHA256} }, func(job source.Job) []string { return []string{job.ArtifactSHA256} })
+	if links["publish"].State != "linked" || links["publish"].ProjectID != "one" {
+		t.Fatalf("same-project duplicate parents became ambiguous: %+v", links["publish"])
+	}
+	parentLinks["b2"] = link{State: "linked", ProjectID: "two"}
+	links = linkByDigest(items, parents, parentLinks, func(job source.Job) []string { return []string{job.SourceSHA256} }, func(job source.Job) []string { return []string{job.ArtifactSHA256} })
+	if links["publish"].State != "ambiguous" {
+		t.Fatalf("cross-project duplicate parents should remain ambiguous: %+v", links["publish"])
+	}
+}
+
+func TestMissingPMProjectKeepsWorkUnknownAndPartialTeamKeepsAgents(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	contractInvalid := "contract_invalid"
+	available := func(id string) source.Status {
+		return source.Status{SourceID: id, Status: "available", ObservedAt: now}
+	}
+	config := inventory.Config{Projects: []inventory.Project{{ProjectID: "missing", PMProjectKey: "MISS", RepoPath: "/missing", OwnerRef: "owner"}}}
+	readers := fakeSources{
+		pm: source.PMResult{Projects: []source.PMProject{}, IssuesByProject: map[string][]source.Issue{"MISS": {}}, CompleteByKey: map[string]bool{"MISS": true}, Status: available("pm")},
+		jobs: map[string]source.JobResult{
+			"build": {Items: []source.Job{}, Status: available("build")}, "publish": {Items: []source.Job{}, Status: available("publish")}, "test": {Items: []source.Job{}, Status: available("test")},
+		},
+		team: source.TeamResult{Agents: []source.Agent{{AgentID: "agent-a"}}, AgentsComplete: true, BlockersComplete: false, Status: source.Status{SourceID: "team", Status: "partial", ObservedAt: now, ErrorCode: &contractInvalid}},
+	}
+	git := fakeGit{observations: map[string]gitevidence.Observation{"/missing": verifiedGit(now)}, commits: map[string]map[string]bool{"/missing": {}}}
+	result, err := (&Service{Inventory: config, Sources: readers, Git: git, Now: func() time.Time { return now }}).Run(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := result.Projects[0]
+	if project.Work.Total.Value != nil || project.Work.Total.Quality != "unknown" || project.Work.Total.Reason != "pm_project_missing" {
+		t.Fatalf("missing PM project became verified zero: %+v", project.Work.Total)
+	}
+	if result.Team.Agents.Quality != "self_report" || len(result.Team.Agents.Items) != 1 || result.Team.Blockers.Quality != "unknown" {
+		t.Fatalf("partial team partitions were projected incorrectly: %+v", result.Team)
+	}
+	if result.Report.OverallStatus != "partial" {
+		t.Fatalf("partial team did not make report partial: %+v", result.Report)
+	}
+}
+
 func TestEmptyPortfolioAndProjectNotFound(t *testing.T) {
 	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	available := func(id string) source.Status {

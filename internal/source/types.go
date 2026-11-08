@@ -88,9 +88,11 @@ type Message struct {
 }
 
 type TeamResult struct {
-	Agents   []Agent
-	Blockers []Message
-	Status   Status
+	Agents           []Agent
+	Blockers         []Message
+	AgentsComplete   bool
+	BlockersComplete bool
+	Status           Status
 }
 
 type Reader interface {

@@ -115,13 +115,17 @@ func (r *LiveReader) ReadPM(ctx context.Context, projectKeys []string) PMResult 
 		}
 		projectKeysSeen[project.Key] = true
 	}
+	mappingMissing := false
 
 	for _, key := range projectKeys {
 		issues, issuesComplete, issueErr := paginate(ctx, r.Caller, r.Endpoints["pm"], "pm.issue_list", map[string]any{"project_key": key}, func(i Issue) bool {
 			return i.Key != "" && i.ProjectKey != "" && i.Status != "" && !i.UpdatedAt.IsZero()
 		})
 		result.IssuesByProject[key] = issues
-		result.CompleteByKey[key] = issuesComplete && issueErr == nil
+		result.CompleteByKey[key] = issuesComplete && issueErr == nil && projectKeysSeen[key]
+		if !projectKeysSeen[key] {
+			mappingMissing = true
+		}
 		if issueErr != nil {
 			result.Status = statusFromError("pm", observed, issueErr, len(projects)+len(issues) > 0)
 			continue
@@ -138,6 +142,9 @@ func (r *LiveReader) ReadPM(ctx context.Context, projectKeys []string) PMResult 
 			}
 			issueKeysSeen[issue.Key] = true
 		}
+	}
+	if mappingMissing && result.Status.Status == "available" {
+		result.Status.Status = "partial"
 	}
 	result.Status.LatestSourceUpdatedAt = latestPMTime(projects, result.IssuesByProject)
 	return result
@@ -256,6 +263,18 @@ func (r *LiveReader) ReadJobs(ctx context.Context, sourceID string) JobResult {
 	if *response.HasMore {
 		result.Status.Status = "partial"
 	}
+	var ownerIssues []json.RawMessage
+	if err := json.Unmarshal(response.Issues, &ownerIssues); err != nil || ownerIssues == nil {
+		result.Status = statusFromError(sourceID, observed, errors.New("contract_invalid: issues must be an array"), len(result.Items) > 0)
+		result.Status.Truncated = result.HasMore
+		result.Status.LatestSourceUpdatedAt = latestJobTime(result.Items)
+		return result
+	}
+	if len(ownerIssues) > 0 {
+		code := "owner_data_issue"
+		result.Status.Status = "partial"
+		result.Status.ErrorCode = &code
+	}
 	result.Status.LatestSourceUpdatedAt = latestJobTime(result.Items)
 	return result
 }
@@ -284,47 +303,53 @@ func (r *LiveReader) ReadTeam(ctx context.Context) TeamResult {
 		result.Status = statusFromError("team", observed, err, false)
 		return result
 	}
-	if response.Snapshot.Agents == nil || response.Snapshot.UnreadByChannel == nil || response.Snapshot.Decisions == nil {
-		result.Status = statusFromError("team", observed, errors.New("contract_invalid: incomplete snapshot"), false)
-		return result
-	}
-	result.Agents = response.Snapshot.Agents
-	for _, agent := range result.Agents {
-		if agent.AgentID == "" {
-			result.Status = statusFromError("team", observed, errors.New("contract_invalid: agent_id is missing"), false)
-			result.Agents = []Agent{}
-			return result
+	if response.Snapshot.Agents != nil {
+		result.Agents = response.Snapshot.Agents
+		result.AgentsComplete = true
+		for _, agent := range result.Agents {
+			if agent.AgentID == "" {
+				result.Agents = []Agent{}
+				result.AgentsComplete = false
+				break
+			}
 		}
 	}
-	seen := map[string]bool{}
-	channels := make([]string, 0, len(response.Snapshot.UnreadByChannel))
-	for channel := range response.Snapshot.UnreadByChannel {
-		channels = append(channels, channel)
-	}
-	sort.Strings(channels)
-	for _, channel := range channels {
-		for _, message := range response.Snapshot.UnreadByChannel[channel] {
-			if (message.Type == "问题" || message.Type == "待裁决") && !seen[message.ID] {
+	if response.Snapshot.UnreadByChannel != nil && response.Snapshot.Decisions != nil {
+		result.BlockersComplete = true
+		seen := map[string]bool{}
+		channels := make([]string, 0, len(response.Snapshot.UnreadByChannel))
+		for channel := range response.Snapshot.UnreadByChannel {
+			channels = append(channels, channel)
+		}
+		sort.Strings(channels)
+		for _, channel := range channels {
+			for _, message := range response.Snapshot.UnreadByChannel[channel] {
+				if (message.Type == "问题" || message.Type == "待裁决") && !seen[message.ID] {
+					result.Blockers = append(result.Blockers, message)
+					seen[message.ID] = true
+				}
+			}
+		}
+		for _, decision := range response.Snapshot.Decisions {
+			message := Message{ID: decision.MsgID, Channel: decision.Channel, From: decision.From, Ts: decision.Ts, Body: decision.Body, Type: "待裁决"}
+			if !seen[message.ID] {
 				result.Blockers = append(result.Blockers, message)
 				seen[message.ID] = true
 			}
 		}
-	}
-	for _, decision := range response.Snapshot.Decisions {
-		message := Message{ID: decision.MsgID, Channel: decision.Channel, From: decision.From, Ts: decision.Ts, Body: decision.Body, Type: "待裁决"}
-		if !seen[message.ID] {
-			result.Blockers = append(result.Blockers, message)
-			seen[message.ID] = true
-		}
-	}
-	for _, blocker := range result.Blockers {
-		if blocker.ID == "" || blocker.From == "" || blocker.Channel == "" || blocker.Ts == 0 {
-			result.Status = statusFromError("team", observed, errors.New("contract_invalid: blocker field is missing"), len(result.Agents) > 0)
-			result.Blockers = []Message{}
-			return result
+		for _, blocker := range result.Blockers {
+			if blocker.ID == "" || blocker.From == "" || blocker.Channel == "" || blocker.Ts == 0 {
+				result.Blockers = []Message{}
+				result.BlockersComplete = false
+				break
+			}
 		}
 	}
 	result.Status.LatestSourceUpdatedAt = latestTeamTime(result.Agents, result.Blockers)
+	if !result.AgentsComplete || !result.BlockersComplete {
+		result.Status = statusFromError("team", observed, errors.New("contract_invalid: incomplete snapshot partition"), result.AgentsComplete || result.BlockersComplete)
+		result.Status.LatestSourceUpdatedAt = latestTeamTime(result.Agents, result.Blockers)
+	}
 	return result
 }
 
