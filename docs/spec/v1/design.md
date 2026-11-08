@@ -1,26 +1,25 @@
 # Polyforge Status M0 Design and Future Gateway Candidate
 
-> 规范优先级：第 0 节是当前 M0 权威设计；原第 1-15 节完整保留为未来 Gateway 候选，不得在本轮实施。两者冲突时以第 0 节和 `requirements.md` 第 0 节为准。
+> 规范优先级：第 0 节是当前 M0 轻量 Gateway 权威设计；原第 1-15 节完整保留为未来完整 Gateway 候选，不得在本轮实施。两者冲突时以第 0 节和 `requirements.md` 第 0 节为准。
 
-## 0. 当前 M0 设计：宿主内跨域 Skill
+## 0. 当前 M0 设计：轻量只读 Gateway
 
 ### 0.1 架构与 owner 边界
 
 ```mermaid
 flowchart LR
-    U[Leader] --> H[Mako / Codex Agent host]
-    H --> S[polyforge.status Skill]
-    S --> PM[pm.* MCP]
-    S --> B[build.list MCP]
-    S --> P[publish.list MCP]
-    S --> T[test.list MCP]
-    S --> TS[team snapshot optional]
-    S --> G[local read-only Git tools]
-    S --> R[deterministic report projection]
-    R --> N[model narrative only]
+    W[Native Web] -->|REST| GW[Loopback Gateway]
+    A[Agent / thin Skill] -->|polyforge.status MCP| GW
+    GW --> O[deterministic overview use case]
+    O --> PM[pm.* MCP]
+    O --> B[build.list MCP]
+    O --> P[publish.list MCP]
+    O --> T[test.list MCP]
+    O --> TS[team snapshot MCP optional]
+    O --> G[local read-only Git]
 ```
 
-`polyforge.status` 是工作流和报告口径，不是网络服务。宿主已有 MCP client、凭据、取消/超时和文件/Git 工具；Skill 只声明如何调用与组合。M0 不引入进程、端口、数据库、Registry、队列、后台轮询或统一 transport。
+Gateway 是一个进程、一个装配点和一个内存内 overview use case。它使用 Go 1.27.3 标准库 `net/http`、`encoding/json`、`embed`、`os/exec` 等能力，默认监听 `127.0.0.1:8930`，不引入数据库、外部 Web 框架、前端工具链或模型 SDK。MCP、REST 和 Web handler 都是薄壳，不能各自实现计数或关联。
 
 | 契约 | Owner | 本仓只做什么 |
 |---|---|---|
@@ -28,14 +27,29 @@ flowchart LR
 | `build.list` / `publish.list` 字段、排序、evidence refs | cd-platform | 按原样消费并用精确 commit/digest 关联 |
 | `test.list` 字段、报告摘要、evidence refs | test-platform | 按原样消费并用精确 digest 关联 |
 | team snapshot 字段与在线语义 | team-service | 可用时按原样消费；不可用为 unknown |
-| HEAD/branch/dirty/commit existence | 实际 Agent 宿主 Git 工具 | 只读观察，不把日志文本当业务状态 |
-| 查询顺序、质量标签、跨域关联、报告结构 | gateway/integration 本仓 | 单一 Skill 规范 |
+| HEAD/branch/dirty/最近 commit | Gateway Git adapter | 参数化只读观察，不把日志文本当业务状态 |
+| 查询顺序、质量标签、跨域关联、overview schema、MCP/REST/Web | gateway/integration 本仓 | 一个确定性 use case |
+| Leader 问法、调用与继续追问 | 本仓薄 Skill | 只调用 Gateway，不保存或重算动态事实 |
 
-首条链路所需的若干事实源 tool 仍处在各 owner 的 spec/实现放行过程中。Skill 在执行前必须通过实际 MCP `tools/list`/调用结果判断可用性；文档存在不等于 runtime 已上线。本仓不能为等待中的 tool 建兼容假实现，也不能提前冻结 owner 尚未放行的额外字段。
+首条链路所需的若干事实源 tool 仍处在各 owner 的实现过程中。Gateway 每次请求按实际 MCP `tools/list`/调用结果判断可用性；文档与默认地址不等于 runtime 已上线。本仓不能为等待中的 tool 建兼容假实现，也不能提前冻结 owner 尚未放行的额外字段。
 
-### 0.2 Skill 包与 inventory
+### 0.2 进程、目录与 inventory
 
-架构放行后，Skill 应以宿主支持的标准 Skill 包交付；目录和 manifest 采用宿主当时的正式规范，不在本次 spec-only 提交中创建猜测格式。包内只保留一份主工作流，可附结构化 fixture/validator，但不得拆成多个领域 Skill。
+架构放行后的最小目录按领域边界组织，不提前创建未来完整 Gateway 目录：
+
+```text
+gateway/
+  cmd/polyforge-gateway/       # 唯一装配点
+  internal/inventory/          # 静态连接/项目定位配置
+  internal/source/             # 最小 streamable HTTP MCP client
+  internal/gitevidence/        # 参数化只读 git
+  internal/overview/           # 唯一计数、关联和 report use case
+  internal/httpapi/            # REST、MCP 与 embed 静态壳
+  web/                         # index.html, app.js, styles.css
+  skills/polyforge-status/     # 架构确认宿主格式后才创建一个薄 Skill
+```
+
+当前仓只有 `docs/spec/v1`，没有上述实现目录、`SKILL.md` 或真实管理网页入口。
 
 inventory 的逻辑模型：
 
@@ -43,32 +57,57 @@ inventory 的逻辑模型：
 version: 1
 sources:
   - source_id: pm
-    kind: mcp
-    endpoint: http://127.0.0.1:...
+    endpoint: http://127.0.0.1:<owner-configured>/mcp
   - source_id: build
-    kind: mcp
     endpoint: http://127.0.0.1:8910/mcp
   - source_id: publish
-    kind: mcp
     endpoint: http://127.0.0.1:8911/mcp
   - source_id: test
-    kind: mcp
     endpoint: http://127.0.0.1:8920/mcp
   - source_id: team
-    kind: mcp
     endpoint: http://127.0.0.1:8900/mcp
 projects:
-  - project_key: EXAMPLE
+  - project_id: example
+    pm_project_key: EXAMPLE
     repo_path: /absolute/path/to/repository
     owner_ref: maker-user-id-or-team-reference
 ```
 
-示例只说明 shape，不是默认环境或已验证 endpoint。inventory 校验规则：`source_id` 和 `project_key` 唯一；endpoint 类型与 kind 一致；`repo_path` 必须绝对且指向宿主允许读取的配置路径；不得含 glob、命令片段、凭据或动态事实；未知字段 fail closed。宿主必须把路径作为工具参数传递，不能把 inventory 文本拼接进 shell。
+示例只说明 shape，不是在线声明。`project_id` 使用 `^[a-z0-9][a-z0-9-]{0,62}$`；source/project ID 唯一；endpoint 只允许无 userinfo/fragment 的 `http`/`https` URL；`repo_path` 必须绝对并在启动时验证为 Git worktree。未知字段 fail closed。Git 使用 `exec.CommandContext("git", "-C", repoPath, ...)` 等参数化调用，绝不经 shell 拼接 inventory 文本。
 
-### 0.3 执行状态机
+### 0.3 MCP、REST 与执行状态机
+
+HTTP surface：
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/healthz` | 仅进程存活；不把事实源可用性混入 liveness |
+| `GET` | `/api/v1/overview` | portfolio overview |
+| `GET` | `/api/v1/projects/{project_id}` | 单项目 drill-down |
+| `POST` | `/mcp` | stateless streamable HTTP MCP |
+| `GET` | `/` 与静态路径 | embed 原生单页 |
+
+MCP 使用 JSON-RPC 2.0，最小支持 `initialize`、`notifications/initialized`、`ping`、`tools/list` 与 `tools/call`。`tools/list` 恰好返回 `polyforge.status`，input schema 固定为：
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "project_id": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    }
+  }
+}
+```
+
+服务没有 server-initiated notification，因此 `GET /mcp` 返回 405，不建立 SSE；`POST /mcp` 根据 MCP streamable HTTP 约定返回 JSON，notification 返回 202。协议版本在实现时与仓内 raw MCP contract client 固定为同一个常量并由契约测试锁定，不做多版本猜测。
+
+REST/MCP 都设置 `Cache-Control: no-store`。M0 Web 同源访问，不启用 CORS。server 启动时解析 listen address 并要求 IP `IsLoopback()`；不能用反向代理配置把无鉴权 M0 暴露到非本机网络。
 
 ```text
-validate_input_and_inventory
+validate_project_id
   -> discover_source_capabilities
   -> enumerate_pm_scope
   -> read_pm_issues_and_selected_details
@@ -76,20 +115,19 @@ validate_input_and_inventory
   -> observe_configured_git_repositories
   -> read_optional_team_snapshot
   -> normalize_and_link_deterministically
-  -> emit_structured_report
-  -> optionally_render_narrative
+  -> emit_polyforge_overview_v1
 ```
 
 阶段规则：
 
-1. `discover_source_capabilities` 只确认本次连接是否具有所需 tool，不把 tool 缺失升级为全局失败。
+1. REST/MCP handler 只把 optional `project_id` 传给 overview；`discover_source_capabilities` 确认本次连接是否具有所需 tool，不把 tool 缺失升级为全局失败。
 2. PM portfolio 分页必须保持 owner 定义的 cursor 顺序并检测 cursor 重复。issue count 在全部页成功前保持 `unknown`。明确 blocker 的列表项再用 `pm.issue_get` 取得 reporter/session；详情失败时 reason 仍为 self-report，但 provenance 缺口必须列入 unknowns。
-3. build/publish/test 以同一用户筛选意图分别调用。它们可并发，但结果在进入投影前按 owner 的稳定顺序复核；任一来源失败不取消另外两个。
-4. Git 对每个选中 repo 最少执行等价于 `git rev-parse HEAD`、`git symbolic-ref --short -q HEAD`、`git status --porcelain=v1` 的只读观察。commit 关联验证使用等价于 `git cat-file -e <hash>^{commit}` 的参数化调用。任何失败只使该 repo Git 分区 unknown。
+3. build/publish/test 分别以 `limit=20`、无 states/target filter 调用。它们可并发，但结果在进入投影前按 owner 的稳定顺序复核；任一来源失败不取消另外两个。
+4. Git 对每个选中 repo 执行等价于 `git rev-parse HEAD`、`git symbolic-ref --short -q HEAD`、`git status --porcelain=v1`、`git log -1 --format=%H%x00%cI%x00%s` 的只读观察。commit 关联验证使用等价于 `git cat-file -e <hash>^{commit}` 的参数化调用。任何失败只使该 repo Git 分区 unknown。
 5. team snapshot 当前预期连接失败；记录安全错误码和本次观察时间，不重试到拖慢主链。
-6. 投影器只接收结构化结果，不解析人类日志生成状态。计数、排序、最新项选择、link 和 quality 均由确定性规则完成。
+6. overview 只接收结构化结果，不解析人类日志生成状态。计数、排序、最新项选择、link 和 quality 均由确定性规则完成，然后由 REST/MCP 原样投影。
 
-超时默认值是单次远程调用 10 秒、同来源 30 秒、整次 120 秒。宿主若有更严格上限可提前取消，但必须在 `sources[]` 记录实际 `timeout`，不能静默返回空值。取消来自用户时停止新查询；已有证据时返回 `overall_status=partial`、`termination=cancelled`，尚无证据时返回整次 `cancelled` 错误。
+超时默认值是单次远程调用 10 秒、同来源 30 秒、整个 overview 120 秒。HTTP client 使用总超时、响应 body 上限和 context cancellation；必须在 `sources[]` 记录 timeout，不能静默返回空值。客户端取消时停止新查询；已有证据时返回 `overall_status=partial`、`termination=cancelled`，尚无证据时返回 `cancelled` 错误。
 
 ### 0.4 规范化与关联
 
@@ -110,18 +148,19 @@ validate_input_and_inventory
 - `payload_ref` 只表示本次调用内的对象关系，不持久化原响应。
 - 时间保持事实源的 RFC3339 值；无 source time 时为 `null`，只保留 `observed_at`，不能用观察时间补造更新时间。
 - 最新项按 owner 已返回的确定性顺序选择；本仓不重新定义 job 生命周期。
-- build -> project：`resolved_commit` 必须格式合法，并在恰好一个配置 repo 中验证为 commit。零个或多个匹配均不关联。
+- build -> project：`resolved_commit` 必须格式合法，并在恰好一个配置 repo 中验证为 commit。零个或多个匹配均不关联 `project_id`。
 - publish -> build：source artifact SHA-256 与某个 build artifact SHA-256 完全相等。多个相等候选时保留 digest 证据但 project link 为 ambiguous。
 - test -> build/publish：test artifact SHA-256 与 build 或 publish artifact SHA-256 完全相等。若两条链指向不同项目则记录 conflict，不任选其一。
 - evidence ref 是“事实源声称并返回的本地引用”；除非宿主实际检查对应文件，否则不能再声称文件内容/哈希已验证。Git 观察与 MCP 记录是不同 evidence，不互相替代。
 
-### 0.5 报告契约
+### 0.5 `polyforge.overview.v1` 报告契约
 
 ```json
 {
+  "schema_version": "polyforge.overview.v1",
   "report": {
     "scope": "portfolio",
-    "project_key": null,
+    "project_id": null,
     "observed_at": "2026-11-08T12:00:00Z",
     "termination": "completed",
     "overall_status": "partial"
@@ -137,30 +176,106 @@ validate_input_and_inventory
   "conflicts": [],
   "follow_up": {
     "supported": true,
-    "project_keys": ["EXAMPLE"]
-  },
-  "narrative": null
+    "project_ids": ["example"]
+  }
 }
 ```
+
+每个 `projects[]` 的最小结构固定为：
+
+```json
+{
+  "project_id": "example",
+  "identity": {
+    "pm_project_key": "EXAMPLE",
+    "name": "Example",
+    "quality": "verified"
+  },
+  "owner": {
+    "inventory_ref": "owner-ref",
+    "account_id": "maker-user-id",
+    "quality": "verified"
+  },
+  "work": {
+    "total": {"value": 3, "quality": "verified"},
+    "by_status": {"todo": 1, "in_progress": 1, "review": 0, "done": 1},
+    "items": [
+      {
+        "key": "EXAMPLE-1",
+        "type": "task",
+        "title": "Task title",
+        "status": "in_progress",
+        "assignee_account_id": "maker-user-id",
+        "updated_at": "2026-11-08T11:00:00Z",
+        "quality": "verified"
+      }
+    ]
+  },
+  "agents": [
+    {"account_id": "maker-user-id", "assigned_issue_count": 1, "quality": "verified"}
+  ],
+  "blockers": [
+    {
+      "issue_key": "EXAMPLE-1",
+      "reason": "reported reason",
+      "source": "agent",
+      "reporter_account_id": "maker-user-id",
+      "agent_session_id": "session-id",
+      "updated_at": "2026-11-08T11:00:00Z",
+      "quality": "self_report"
+    }
+  ],
+  "delivery": {
+    "build": {"items": [], "returned_count": 0, "has_more": false},
+    "publish": {"items": [], "returned_count": 0, "has_more": false},
+    "test": {"items": [], "returned_count": 0, "has_more": false}
+  },
+  "git": {
+    "head": "40-hex-commit",
+    "branch": "main",
+    "detached": false,
+    "dirty": false,
+    "recent_commit": {
+      "hash": "40-hex-commit",
+      "committed_at": "2026-11-08T10:00:00Z",
+      "subject": "commit subject"
+    },
+    "observed_at": "2026-11-08T12:00:00Z",
+    "quality": "verified"
+  },
+  "updated_at": "2026-11-08T11:00:00Z",
+  "evidence_ids": ["pm:project:EXAMPLE", "git:example:HEAD"]
+}
+```
+
+Owner DTO 允许新增字段时 Gateway 可以透传到 evidence，但 `polyforge.overview.v1` 上述字段不得改名。nullable owner 字段必须显式为 `null`。`delivery.*.items` 保留 owner status projection，并额外携带 `project_link=linked|unlinked|ambiguous` 与相关 evidence IDs；不复制或重命名 owner state/stage 枚举。
 
 字段约束：
 
 - `overall_status=complete` 仅表示请求范围所需的非可选来源全部得到可信完整响应；team snapshot 不可用不阻止 complete，但必须保留 unknown。任何必需来源超时、坏页、`has_more=true` 影响用户所问的全量含义时为 `partial`；没有可报告动态事实时为 `unavailable`。
-- `projects[]` 以 `project_key` 升序，工作项状态计数键使用 PM owner 的原枚举；未知计数用 `{ "value": null, "quality": "unknown", "reason": "..." }`，不用 0。
+- `projects[]` 以 `project_id` 升序，工作项状态计数键使用 PM owner 的原枚举；未知计数用 `{ "value": null, "quality": "unknown", "reason": "..." }`，不用 0。每项包含 `identity`、`owner`、`work`、`agents`、`blockers`、`delivery`、`git`、`updated_at` 和 evidence IDs。
 - blocker 始终带 `quality=self_report`，并保留 PM 返回的 source/reporter/time/session 可用字段。模型摘要必须使用“报告阻塞”，不能写成“已证实被阻塞”。
 - `sources[]` 每次至少列 inventory 中本次范围涉及的所有来源；`status`、`observed_at`、`latest_source_updated_at`、`stale`、`truncated`、`error_code` 不得省略。具体实体时间保留在 evidence 的 `source_updated_at`。
 - stale 只在事实源明确标记 stale，或响应来自该事实源声明的缓存且带缓存时间时成立。单纯更新时间久远只展示年龄，不擅自判 stale。
-- `narrative` 可以为 null。若宿主无付费模型或模型失败，结构化报告仍是成功产物。
+- Gateway 不产生 narrative。薄 Skill 可在结构化结果之外生成中文摘要，但不得修改、缓存或补造 overview 字段；无模型时 JSON 与 Web 仍是完整产物。
 
-### 0.6 安全错误与重试
+### 0.6 原生 Web
 
-稳定整次错误仅有 `invalid_input`、`inventory_invalid`、`cancelled`、`internal_projection_error`。远端 `authentication_failed`、`permission_denied`、`tool_unavailable`、`timeout`、`contract_invalid`、`source_unavailable` 记录在对应 source，不伪装为整次正常，也不泄漏 token、DSN、完整 headers、stack 或未配置路径。
+`web/index.html` 提供语义化页面骨架，`web/app.js` 只负责 fetch、项目选择与无损渲染，`web/styles.css` 定义清晰的 operational layout。Go 用 `//go:embed` 编译这三个文件，不生成构建产物，也没有 package manager。
 
-M0 只对 discovery/只读连接建立阶段允许宿主既有的至多一次短重试；分页 `tools/call` 不自动重试，避免在不清楚 owner transport 语义时产生重复/乱序页面。用户可重新运行整次 Skill。报告不跨运行缓存，因此不存在把旧成功投影成本次成功的路径。
+portfolio 首屏包含 source health 条、项目表/列表和观察时间；选择项目后调用 project REST，展示 owner、任务状态计数、agent/assignee、blocker 自述 provenance、最新 build/publish/test、Git HEAD/branch/dirty/最近 commit、source updated/observed time 与 evidence refs。unknown/unavailable/stale/self_report/truncated 使用文字标签和说明，不只靠颜色。页面不展示百分比、评分、趋势推断或“全部正常”等综合结论。
 
-### 0.7 无模型验收设计
+页面首次加载、手动刷新和项目切换才发请求；没有定时轮询、本地缓存或浏览器存储。API 失败保留明确错误和重试按钮，不用旧数据伪装当前成功。未来 React 工作台的翻盘条件是认证、对话/会话、复杂写交互或公共部署至少一项进入已裁决范围。
 
-放行后的实现必须把“query adapters -> normalized observations -> deterministic projector”与“optional narrative renderer”分开。验收入口直接向 projector 注入 fixture：
+### 0.7 安全错误与重试
+
+稳定整次错误仅有 `invalid_request`、`project_not_found`、`cancelled`、`internal_projection_error`；`inventory_invalid` 是启动错误。远端 `authentication_failed`、`permission_denied`、`tool_unavailable`、`timeout`、`contract_invalid`、`source_unavailable` 记录在对应 source，不伪装为整次正常，也不泄漏 token、URL userinfo、完整 headers、stack 或 inventory 外路径。
+
+M0 只对 discovery/只读连接建立阶段允许至多一次短重试；分页 `tools/call` 不自动重试，避免在不清楚 owner transport 语义时产生重复/乱序页面。用户或 Web 可重新请求 overview。Gateway 不跨请求缓存动态结果，因此不存在把旧成功投影成本次成功的路径。
+
+### 0.8 无模型验收设计
+
+放行后的实现必须把“source adapters -> normalized observations -> deterministic overview”与 MCP/REST/Web 薄壳分开。验收入口直接向 overview 注入 fixture：
 
 | Fixture | 必须断言 |
 |---|---|
@@ -174,7 +289,9 @@ M0 只对 discovery/只读连接建立阶段允许宿主既有的至多一次短
 | git-dirty | 临时 repo 的 HEAD/branch/dirty 为本次 verified 观察 |
 | deterministic | 除时间字段外，重复运行字节级等价 |
 
-测试不得请求任何模型。可选 narrative renderer 只需验证它不能修改结构化对象；不需要付费 API、截图、录屏或浏览器。
+测试不得请求任何模型。另用 raw MCP client 验证 `initialize`、`tools/list`、portfolio/project `tools/call` 和 partial error projection；用 `httptest` 验证两个 REST 与 MCP structured content 深度相等；用临时 Git repo 验证 HEAD/branch/dirty/最近 commit。Web 只校验 embed 文件、同源 API 路径和必要 DOM 文本，不截图、录屏或浏览器取证，视觉由用户验收。
+
+薄 Skill 只验收：调用实际 Gateway `polyforge.status`、传递 optional `project_id`、保持结构化事实、生成 Leader 口径并提示继续追问。当前没有 `SKILL.md`，实现格式仍待架构确认。
 
 ## Future Gateway Candidate (not scheduled)
 

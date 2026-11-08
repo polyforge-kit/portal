@@ -1,38 +1,56 @@
 # Polyforge Status M0 Tasks and Future Gateway Candidate
 
-> 当前只执行 M0-S（Spec 收敛）。M0-I（Skill 实现）必须等待 polyforge 架构 review 明确放行；后面的原 T1-T9 与最终容器交付均为未来候选，不阻塞 Leader 只读查询/报告 M0。
+> 当前只执行 M0-S（Spec 收敛）。实现顺序固定为“事实源 list/query 可运行 -> M0-G 轻量 Gateway/MCP/Web -> M0-K 薄 Skill 与结构化验收”；代码均等待 polyforge 架构 review 放行。后面的原 T1-T9 与最终容器交付是未来候选，不阻塞 M0。
 
 ## M0-S：Spec 收敛（当前 spec-only）
 
 - [x] 完整阅读 `xt-line/docs/工程准则.md` 与本仓既有 requirements/design/tasks。
 - [x] 只读核对 pm-platform 的 `pm.project_list`、`pm.issue_list`、`pm.issue_get` 最新 Spec/contract，以及 cd-platform 的 `build.list`/`publish.list`、test-platform 的 `test.list` 最新 Spec/README。
 - [x] 确认 team-service `127.0.0.1:8900` 当前不可连接；规范为 `unknown/unavailable` 非阻塞降级。
-- [x] 在现有三份文档内前置唯一当前 M0，保留原 Gateway 内容为 future candidate，不新增重复 Spec 或顶层项目。
-- [x] 冻结单一 `polyforge.status` Skill 的输入、静态 inventory、查询顺序、确定性投影、证据等级、失败/超时、继续追问和无模型验收。
+- [x] 在现有三份文档内前置唯一当前 M0，保留原完整 Gateway 内容为 future candidate，不新增重复 Spec 或顶层项目。
+- [x] 冻结 loopback-only Go 标准库 Gateway、单一 `polyforge.status`、REST drill-down、embed 原生 Web、静态 inventory、确定性 overview、证据等级、失败/超时和无模型验收。
 - [x] 明确事实字段继续由 PM/CD/Test/team/Git owner 管理，本仓不提前修改 schema。
+- [x] 写入现状矩阵：PM 尚未看到 server/MCP 运行；build/publish/test 现有 3 tool、list 正在实现；team MCP 本机不可用；本仓没有 Gateway 代码、`SKILL.md` 或真实 Web 入口。
 - [ ] polyforge 架构 review 当前三份 Spec，并裁决下方“待架构裁决”。
-- [ ] review 明确放行前不得创建 Skill 包、fixture、validator、Gateway 代码或运行时配置。
+- [ ] review 明确放行前不得创建 Gateway/Web/Skill、fixture、validator 或运行时配置。
 
-本阶段验收仅为 Markdown/术语/交叉引用一致性、`git diff --check`、写入范围和本地首次 spec-only commit；不运行业务构建，不声明任何 MCP 集成已完成。
+本阶段验收仅为 Markdown/术语/交叉引用一致性、`git diff --check`、写入范围和本地 spec-only commit；不运行业务构建，不声明任何 MCP 集成已完成。
 
 ## 待架构裁决
 
-1. `polyforge.status` 是否作为跨宿主的正式 Skill 名；宿主 Skill manifest/安装位置以哪个已发布规范为准。
-2. inventory 由哪个宿主配置入口注入，以及 `owner_ref` 是否统一使用 maker-cloud user ID 或允许 team reference；无论结果如何都不存动态 owner 状态。
-3. portfolio 默认是否查询全部 PM 分页，还是由用户显式确认大项目集合；两者都必须保持计数完整性语义。
-4. build commit 在多个配置 repo 中存在时是否允许 inventory 增加事实源 owner 提供的稳定 repo identity；未裁决前保持 ambiguous，不靠路径名或 target 名推断。
-5. team-service snapshot 的正式只读 tool 名与字段。当前不可用，不允许本仓先造契约。
+1. Gateway 的最小 streamable HTTP MCP 采用纯标准库实现时，固定哪个 MCP protocol version；M0 不引入官方 Go SDK。
+2. PM 只读 MCP 若要求调用凭据，Gateway 从哪个宿主安全接口或环境变量名读取；凭据不能进入 inventory、Web、日志或 overview。
+3. portfolio 是否始终遍历全部 PM cursor 页；当前规范选择全遍历以保证精确计数，若大数据量需要上限必须同时裁决 count 语义。
+4. build commit 在多个配置 repo 中存在时是否允许 inventory 增加 owner 提供的稳定 repo identity；未裁决前保持 ambiguous，不靠路径名或 target 名推断。
+5. team-service snapshot 的正式只读 tool 名、输入和字段。当前不可用，不允许本仓先造契约。
+6. 薄 `polyforge.status` Skill 的正式 manifest 与安装路径；当前仓没有 `SKILL.md`，不猜宿主格式。
 
-## M0-I：单一只读 Status Skill（架构放行后）
+## M0-F：事实源前置条件（各 owner，先完成）
 
-- [ ] 按宿主正式规范实现一个 Skill 与最小 inventory schema，不启动服务、不持久化动态事实。
-- [ ] 实现 PM 分页、blocked issue 详情、build/publish/test list、可选 team snapshot 与参数化只读 Git adapter。
-- [ ] 实现确定性 projector：计数、稳定排序、commit/digest 关联、verified/self_report/stale/unknown、来源和更新时间。
-- [ ] 实现超时、取消、单源 contract invalid、partial/unavailable 和安全错误；不得用空值或旧缓存伪装成功。
-- [ ] 实现 portfolio -> project -> issue 的同一 Skill 继续追问路径，不增加碎 Skill。
-- [ ] 用固定 MCP fixtures 与临时 Git repo 完成不调用模型的结构化验收；可选 narrative 不作为门禁。
-- [ ] 只在真实 endpoint 实际调用成功后声明对应来源 integrated；team 仍不可用时如实报告 unknown。
-- [ ] 本地检查与 commit；禁止 push、建分支或 amend。
+- [ ] PM owner 交付并真实运行 `pm.project_list`、`pm.issue_list`、`pm.issue_get`；raw MCP client 验证 schema、分页、blocker provenance 和安全错误。
+- [ ] CD owners 完成并验证 `build.list`、`publish.list`；Test owner 完成并验证 `test.list`。Gateway 不复制临时实现。
+- [ ] team-service 可用时确认 snapshot tool 契约；不可用不阻塞 M0-G，但对应字段保持 unknown。
+- [ ] 记录每个真实 endpoint 的精确调用结果；默认地址、已有三 tool 或 Spec 均不能替代运行证据。
+
+## M0-G：轻量 Gateway、MCP 与原生 Web（事实源后，架构放行后）
+
+- [ ] 建立最小 Go module 与 `cmd/polyforge-gateway` 单一装配点；仅标准库，启动拒绝非 loopback listen、坏 inventory、含凭据 URL 与非 Git repo path。
+- [ ] 实现受 body/时间限制的 streamable HTTP MCP client、PM 全分页、blocked issue detail、build/publish/test list 和可选 team snapshot。
+- [ ] 实现参数化只读 Git adapter：HEAD、branch/detached、dirty、最近 commit 与 commit existence；不经 shell。
+- [ ] 实现唯一 overview use case 与 `polyforge.overview.v1`：确定性计数/排序、commit/digest 关联、verified/self_report/stale/unknown、来源、更新时间、partial/unavailable。
+- [ ] 暴露 `POST /mcp`，只注册 read-only/idempotent `polyforge.status`，输入仅 optional `project_id`；实现 `initialize`、`tools/list`、`tools/call` 与安全错误。
+- [ ] 暴露 `GET /api/v1/overview`、`GET /api/v1/projects/{project_id}`、`GET /healthz`；三个入口复用同一 use case，no-store、无 CORS。
+- [ ] 新增 `web/index.html`、`web/app.js`、`web/styles.css` 并用 `go:embed` 服务；不引 React/Vite/Tailwind/Radix/npm。
+- [ ] Web 展示项目、owner、任务、agent/assignee、blocker 自述、build/publish/test、Git、source health、updated/observed time、evidence ref 和项目钻取；不展示百分比或假成功。
+
+## M0-K：薄 Skill 与结构化验收（Gateway 后）
+
+- [ ] 按架构确认的宿主格式创建一个薄 `polyforge.status` Skill；只调用 Gateway tool、传 optional `project_id`、组织 Leader 报告与追问，不复制事实查询或动态状态。
+- [ ] 固定 MCP fixtures 与临时 Git repo 覆盖 empty/full/self-report/partial/truncated/corrupt/ambiguous/dirty/deterministic；不调用付费模型。
+- [ ] raw MCP client 验证 initialize/list/call；`httptest` 验证 MCP structured content 与两个 REST 的 overview 深度等价。
+- [ ] Web 只做 embed/静态/API 契约检查；不截图、录屏或浏览器取证，视觉由用户验收。
+- [ ] 只在真实 endpoint 调用成功后声明来源 integrated；team 仍不可用时如实报告 unknown。
+- [ ] 运行相关 Go 测试和静态检查后本地 commit；禁止 push、建分支或 amend。
 
 ## Future Gateway Candidate Tasks (not scheduled)
 

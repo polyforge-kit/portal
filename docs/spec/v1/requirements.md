@@ -1,68 +1,84 @@
 # Polyforge Status M0 Requirements and Future Gateway Candidate
 
-> 当前规范边界：只有第 0 节“Leader 全局状态”只读报告切片是已裁决的当前实现目标，且本提交仅冻结 Spec。后续原 Gateway v1 内容完整保留为候选设计，不是当前实现计划；没有新的架构放行，不得据此创建 Gateway 服务、Registry、Agent Service、PostgreSQL、鉴权、REST/WebSocket/MCP 聚合层或 UI。
+> 当前规范边界：只有第 0 节“Leader 全局状态”轻量只读 Gateway 切片是已裁决的当前实现目标，且本提交仅冻结 Spec。后续原完整 Gateway v1 内容保留为候选设计；没有新的架构放行，不得实施当前 M0 或未来候选。
 
-## 0. 当前 M0：Leader 全局状态只读报告切片
+## 0. 当前 M0：轻量只读 Gateway + Web + 薄 Skill
 
 ### 0.1 目标与系统边界
 
-当前核心是一个由实际 Agent 宿主执行的跨域 `polyforge.status` Skill。它读取各领域既有 MCP 与本机 Git 证据，确定性地组织状态、计数、关联、来源和更新时间，再允许模型只撰写基于该结构化结果的摘要。
+当前核心是一个本仓实现的轻量只读 Gateway：它通过静态 inventory 直接读取各领域实际 MCP 与配置仓库的本机 Git 证据，使用一个确定性 overview use case 同时服务 MCP、REST 和原生 Web。跨域 Skill 降为薄入口，只调用 Gateway 的 `polyforge.status` 并组织 Leader 问法、报告和继续追问。
 
-- Mako、Codex 或其他宿主负责模型循环、MCP client、只读 Git 命令和最终呈现。本仓不实现 Agent 循环，也不嵌入或重写 mako-core；未来 Mako 宿主只复用 mako-core 正式 ABI。
-- Skill 直接调用 `pm.project_list`、`pm.issue_list`、`pm.issue_get`、`build.list`、`publish.list`、`test.list` 和 team-service snapshot；不新增代理或聚合 MCP server。
-- Skill 不拥有业务事实，不复制事实源 schema，不存储动态状态，不建立统一数据库，不触发 build/test/publish，不写 PM，不做任务分发。
-- 当前 team-service snapshot 在本机不可用。报告必须把团队状态标为 `unknown/unavailable`，仍继续完成其他来源报告，不得用历史印象或 agent 自述补值。
-- 本轮只修改本仓现有三份 Spec。业务实现必须等待 polyforge 架构 review 明确放行。
+- 服务使用 Go 1.27.3 标准库，默认仅监听 `127.0.0.1:8930`；配置必须仍是 IP loopback。M0 无鉴权，因此拒绝 wildcard、LAN 或公网监听。
+- M0 不使用 PostgreSQL、Registry、Agent Service、模型调用或 mako-core，不存动态事实、不做后台轮询、不触发 build/test/publish、不写 PM、不分发任务。
+- Gateway 直接消费 `pm.project_list`、`pm.issue_list`、`pm.issue_get`、`build.list`、`publish.list`、`test.list` 与 team-service snapshot；字段仍归各事实源，本仓只做受控读取、投影、计数、关联和部分可用。
+- Git 只读采集配置仓库的 HEAD、branch/detached、dirty、最近 commit 时间/主题与观察时间；不得 fetch、checkout、reset、clean、commit 或 push。
+- 当前 team-service MCP 在本机不可用。团队/agent 分区必须显示 `unknown/unavailable`，仍完成其他来源，不依赖聊天记忆补值。
+- 本轮只修改现有三份 Spec。Gateway/Web/Skill 代码必须等待 polyforge 架构 review 明确放行。
 
-### 0.2 单一 Skill 输入
+### 0.2 对外接口与单一 schema
 
-只定义一个 `polyforge.status` Skill，不按 PM/build/publish/test 或 recent/running/failed 拆成碎 Skill。宿主把用户意图规范化为：
+Gateway 只暴露同一个 overview use case 的三种只读投影：
+
+- streamable HTTP MCP：`POST /mcp`，只注册 `polyforge.status`。
+- REST：`GET /api/v1/overview` 与 `GET /api/v1/projects/{project_id}`。
+- Web：`GET /` 及 Go embed 的原生 HTML/CSS/JS 静态资源；页面只调用同源 REST。
+
+MCP tool 输入只有可选 `project_id`，不为来源或状态拆 tool：
 
 ```json
 {
-  "scope": "portfolio",
-  "project_key": null,
-  "issue_key": null,
-  "job_limit": 20
+  "project_id": "optional-inventory-id"
 }
 ```
 
-- `scope` 必须是 `portfolio` 或 `project`；`project` 必须同时提供 inventory 中存在的 `project_key`。
-- `issue_key` 可选；提供时必须属于 `project_key`，并通过 `pm.issue_get` 精确查询。portfolio 首问不自动展开每个工作项的长详情。
-- `job_states` 可选，值只允许事实源共同接受的 `running|succeeded|failed|interrupted`，无重复；省略表示各事实源的最近记录，不代表全量历史。
-- `job_limit` 默认 20，范围 `1..100`。任何 `has_more=true` 都必须显式报告截断，不能把返回条数称为全量计数。
-- 用户继续追问某个项目或 issue 时，仍调用同一 Skill，将 `scope` 收窄，不创建第二个详情 Skill。
+- 省略或 `null` 表示 portfolio；非空值必须精确匹配 inventory `project_id`，否则返回 `project_not_found`。
+- REST overview 等价于省略 `project_id`；project REST 路径等价于提供对应值。三种入口必须返回同一 `polyforge.overview.v1` 结构，不各写业务逻辑。
+- Gateway 对每个 job list 固定请求最近 20 条且不传 `states`；`has_more=true` 必须显示截断，不能称为全量历史计数。
+- `polyforge.status` 为 read-only、idempotent、non-destructive；成功同时返回 `structuredContent` 与 JSON 文本兼容内容。
 
 ### 0.3 最小静态 inventory
 
 inventory 只允许保存连接和定位配置，不保存项目状态、工作项、job、commit、健康结果或上次报告：
 
-- 每个事实源连接：稳定 `source_id`、`kind` 和 MCP/snapshot `endpoint`。
-- 每个项目：`project_key`（同时是 PM key）、本机绝对 `repo_path`、稳定 `owner_ref`。
+- 每个事实源连接：稳定 `source_id` 与 MCP `endpoint`。
+- 每个项目：唯一且 URL-safe 的 `project_id`、`pm_project_key`、本机绝对 `repo_path`、稳定 `owner_ref`。
 - 密钥、token、账号资料缓存和动态显示名不得进入 inventory；凭据由宿主的安全凭据接口注入。
 - `owner_ref` 只是配置引用。PM 返回的 `owner_account_id` 仍是 owner 事实；两者不一致时并列显示并标记冲突，不互相覆盖。
-- inventory 中没有的 repo、PM key 或 endpoint 不允许由模型猜测。配置缺失按对应字段 `unknown` 处理；无法确定目标范围时返回 `invalid_input`。
+- inventory 中没有的 repo、PM key 或 endpoint 不允许猜测。配置缺失按对应字段 `unknown` 处理；重复 ID、非绝对 repo path、含凭据 URL、未知字段或非 loopback listen address 使 Gateway 启动失败。
 
-### 0.4 权威来源与证据等级
+### 0.4 现状矩阵
+
+| 组件 | 当前事实 | M0 声明规则 |
+|---|---|---|
+| PM | 仓内基线只有 schema/migration；独立 owner 正在实现 3 个只读 tool | 未看到实际 pm server/MCP 装配并真实调用前，不得称为 running |
+| build-service | 当前 3 个 tool 代码已实现；`build.list` 正在实现 | 默认地址不等于在线；以本次 `tools/list`/调用为准 |
+| publish-service | 当前 3 个 tool 代码已实现；`publish.list` 正在实现 | 同上 |
+| test-platform | 当前 3 个 tool 代码已实现；`test.list` 正在实现 | 同上 |
+| team-service | MCP 已有，但 `127.0.0.1:8900` 当前不可用 | `unknown/unavailable`，不阻塞其他分区 |
+| Gateway | 当前只有本 Spec，没有 Go server、MCP、REST 或 Web 入口 | M0 待架构放行后实现 |
+
+所有地址都只是配置或默认值，不是服务在线证据。仓内当前也没有 `SKILL.md` 或真实管理网页入口，不能以 Spec 或未来目录声明已交付。
+
+### 0.5 权威来源与证据等级
 
 | 信息 | 权威来源 | 报告等级 |
 |---|---|---|
 | 项目、owner、工作项、workflow status、更新时间 | `pm.*` 当前响应 | `verified`（平台已记录事实） |
 | blocker reason 与 reporter/source/time/session | `pm.*` 当前响应 | `self_report`，不得升级为实证 |
 | build/publish/test job 状态、时间、产物摘要、evidence refs | 各自 `*.list` 当前响应 | `verified`（该事实源记录） |
-| commit、branch/detached、工作区 dirty | 宿主在 inventory repo 上执行的只读 Git 命令 | `verified`（本机观察） |
+| HEAD、branch/detached、dirty、最近 commit | Gateway 在 inventory repo 上执行的参数化只读 Git 命令 | `verified`（本机观察） |
 | 团队成员/agent 状态 | team-service snapshot 当前响应 | 可用时 `verified`；当前为 `unknown/unavailable` |
 | 缓存或事实源明确标记过期的数据 | 原响应及其时间 | `stale` |
 | 缺失、超时、截断、歧义、冲突或不可访问 | 无可靠事实 | `unknown` |
 
 `verified` 只表示“已从标明的事实源或本机命令直接观察”，不表示工作质量、业务完成度、Apple 签名、公证或真实外部环境已经验收。`source=human|agent` 只表示实体创建来源。模型不得从 assignee、更新时间、评论、branch 名、日志文本或状态名称推导 blocker、完成度或因果关系。
 
-### 0.5 必要查询与确定性
+### 0.6 必要查询与确定性
 
-1. 校验 Skill 输入与 inventory；记录本次 `observed_at`。
-2. 调用 `pm.project_list` 并跟随 cursor 到结束；project scope 只选择指定 key。逐项目调用 `pm.issue_list` 到结束；只对用户指定 issue 或列表中明确带 blocker 的工作项调用 `pm.issue_get` 补足详情 provenance。
-3. 分别调用 `build.list`、`publish.list`、`test.list`。三者互不阻塞，参数只使用其 owner 已定义的 `states`、`target_id`（仅用户明确提供时）和 `limit`；本仓不提前更改 schema。
-4. 对选中项目的 `repo_path` 执行只读 Git 观察，至少取得 HEAD commit、branch/detached、dirty 与命令时间。不得 fetch、checkout、reset、clean、commit 或 push。
+1. Handler 校验可选 `project_id`，调用同一 overview use case，并记录 `observed_at`；HTTP/MCP 层不得做计数或关联。
+2. 调用 `pm.project_list` 并跟随 cursor 到结束；project scope 只选择配置的 PM key。逐项目调用 `pm.issue_list` 到结束；对明确 blocker 的工作项调用 `pm.issue_get` 补足详情 provenance。
+3. 分别调用 `build.list`、`publish.list`、`test.list`，固定 `limit=20`、省略 filters。三者互不阻塞；本仓不提前更改 owner schema。
+4. 对选中项目的 `repo_path` 执行参数化只读 Git 观察，取得 HEAD、branch/detached、dirty、最近 commit hash/time/subject 与命令时间。
 5. 尝试读取 team-service snapshot；失败只影响 team 分区。
 6. 用精确 key/digest/commit 相等关系做确定性关联和计数，生成结构化报告；最后才允许模型基于结构化字段写摘要。
 
@@ -70,32 +86,42 @@ inventory 只允许保存连接和定位配置，不保存项目状态、工作�
 
 PM 项目/工作项计数只有在所有分页完成且没有坏页时才是精确值。job list 只有 `has_more=false` 时才能把匹配结果数称为该查询窗口内的完整计数；`has_more=true` 时只报告 `returned_count` 和截断状态。
 
-### 0.6 统一输出与继续追问
+### 0.7 `polyforge.overview.v1` 输出与继续追问
 
 结构化输出至少包含：
 
-- `report`: `scope`、`project_key`、`observed_at`、`termination=completed|cancelled`、`overall_status=complete|partial|unavailable`。
+- `schema_version`: 固定 `polyforge.overview.v1`。
+- `report`: `scope=portfolio|project`、可空 `project_id`、`observed_at`、`termination=completed|cancelled`、`overall_status=complete|partial|unavailable`。
 - `summary_facts`: 只包含已经确定性计算的 portfolio/project 计数及其 quality；未知值为 `null`，不以 0 代替。
-- `projects[]`: PM key/name、inventory owner ref、PM owner ID、按 workflow status 的精确工作项计数或 `unknown`、明确 blocker 及其 `self_report` provenance、Git HEAD/dirty、最新可关联 build/publish/test。
+- `projects[]`: `project_id`、PM key/name、inventory owner ref、PM owner ID、任务总数及按 workflow status 计数、agent/assignee、明确 blocker 及 `self_report` provenance、最新可关联 build/publish/test、Git、项目 `updated_at`。
 - `sources[]`: `source_id`、`status=available|partial|unavailable`、`observed_at`、`latest_source_updated_at`、`stale`、安全 `error_code`、是否截断。
 - `evidence[]`: 稳定 `evidence_id`、source/tool 或 Git command 类别、事实源返回的 evidence ref、实体 key/job ID/commit/digest、`observed_at`、`source_updated_at`、`quality=verified|self_report|stale|unknown`。
 - `unknowns[]` 与 `conflicts[]`: 指明缺什么、受影响字段和来源，不给推测值。
-- `narrative`: 可由模型生成，但不得出现结构化区没有的计数、状态、关联或结论。
+- Gateway 不返回 `narrative`。薄 Skill 可另行生成中文摘要，但不得出现结构化区没有的计数、状态、关联或结论。
 
-portfolio 报告末尾必须给出“可继续查询具体项目”的提示，并列出本次已确认的 `project_key`。project 报告可继续收窄到 issue，但不得在用户未要求时触发写操作或新的运行。
+portfolio 返回所有已配置 `project_id`；project drill-down 只返回一个项目。薄 Skill 必须提示可按 `project_id` 继续追问，不得复制动态事实、直接绕过 Gateway 查询来源或触发写操作。
 
-### 0.7 失败、超时与部分可用
+### 0.8 失败、超时与部分可用
 
-- 输入或 inventory 无法确定查询目标时返回 `invalid_input`/`inventory_invalid`，不发起事实查询。
-- 每个远程调用使用宿主可取消的 10 秒 deadline；同一来源分页/详情合计上限 30 秒；整次 Skill 上限 120 秒。超时标记该来源 `partial` 或 `unavailable` 后继续其他来源。
+- 无效 path/tool input 返回 `invalid_request`；未知 `project_id` 返回 `project_not_found`；无效 inventory 使进程启动失败。
+- 每个远程调用使用可取消的 10 秒 deadline；同一来源分页/详情合计上限 30 秒；整个 overview 请求上限 120 秒。超时标记该来源 `partial` 或 `unavailable` 后继续其他来源。
 - 单页 schema 不合法、cursor 循环或实体 key 冲突时，将受影响来源标为 `contract_invalid`，丢弃不能信任的计数；不得以空数组伪装成功。
 - 来源部分成功时保留已验证实体，但相关总数为 `unknown`，并列出截断位置。旧结果不得跨调用缓存后冒充本次结果。
 - 所有事实源不可用时仍返回含 inventory、`sources[]` 与 `unknowns[]` 的 `overall_status=unavailable` 报告，不生成正常态摘要。
 - team-service 不可用永远是非阻塞降级；PM、CD、Test 或某个 repo 不可用也只影响其拥有字段。
 
-### 0.8 M0 验收
+### 0.9 Web 要求
 
-实现放行后，必须有不调用付费模型的结构化验收：用固定 MCP fake/fixture、临时 Git repo 和不可用 team endpoint 运行 Skill 的确定性阶段，直接比较 JSON。至少覆盖空 portfolio、单项目多状态、显式 blocker、自述不升级、分页、`has_more`、digest/commit 精确关联、歧义不关联、单源超时、坏 schema、team unavailable、dirty repo 和同输入同 fixture 输出一致（允许排除 `observed_at`）。模型摘要测试只能是附加项，不能作为结构化正确性的门禁。
+- 当前 Web 位于本仓未来新增的 `web/`，使用 `go:embed` 的原生 HTML/CSS/JS 单页；M0 不引入 React、Vite、Tailwind、Radix、npm 或 node_modules。
+- 页面显示项目、owner、任务计数/状态、agent/assignee、blocker 自述、build/publish/test、Git、source health、updated/observed time 与 evidence ref，并支持按项目钻取和返回 portfolio。
+- `unknown`、`unavailable`、`stale`、`self_report` 与 truncated 必须文字可见；不得展示完成百分比、综合健康分或假成功。
+- UI 不保存事实，刷新即重新调用 REST。未来完整 React 工作台只有在需要认证、会话/聊天、复杂交互或公共部署时才重新裁决。
+
+### 0.10 M0 验收
+
+实现放行后，必须有不调用付费模型的结构化验收：固定 MCP fake/fixture、临时 Git repo 和不可用 team endpoint 直接测试 overview use case，并用真实 raw MCP client 与 `httptest` 验证 MCP/REST 是同一输出。至少覆盖空 portfolio、单项目多状态、blocker 自述不升级、分页、`has_more`、digest/commit 精确关联、歧义不关联、单源超时、坏 schema、team unavailable、dirty repo 和确定性。
+
+Web 只做 HTML/JS 静态与 API 契约检查；不截图、录屏、浏览器取证。视觉最终由用户验收。薄 Skill 验收只证明它调用实际 `polyforge.status`、保留结构化事实并支持 project 追问；模型摘要不是门禁。
 
 当前 spec-only 验收仅检查三份文档一致性、Markdown 结构与 Git diff；不得把 schema 文件存在、付费模型生成文本或未运行的事实源称为 M0 已实现。
 
