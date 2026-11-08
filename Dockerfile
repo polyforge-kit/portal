@@ -13,7 +13,9 @@ COPY web ./web
 
 ARG TARGETOS=linux
 ARG TARGETARCH
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+RUN set -eu; \
+    export CGO_ENABLED=0 GOOS=${TARGETOS}; \
+    if [ -n "${TARGETARCH:-}" ]; then export GOARCH=${TARGETARCH}; fi; \
     go build -trimpath -ldflags="-s -w" -o /out/polyforge-gateway ./cmd/polyforge-gateway
 
 FROM alpine:3.22.2
