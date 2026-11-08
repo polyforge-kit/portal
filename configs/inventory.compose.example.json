@@ -1,0 +1,35 @@
+{
+  "sources": [
+    {"source_id": "pm", "endpoint": "http://127.0.0.1:18080/mcp"},
+    {"source_id": "build", "endpoint": "http://127.0.0.1:8910/mcp"},
+    {"source_id": "publish", "endpoint": "http://127.0.0.1:8911/mcp"},
+    {"source_id": "test", "endpoint": "http://127.0.0.1:8920/mcp"},
+    {"source_id": "team", "endpoint": "http://127.0.0.1:8900"}
+  ],
+  "projects": [
+    {
+      "project_id": "pm-platform",
+      "pm_project_key": "PM",
+      "repo_path": "/repos/pm-platform",
+      "owner_ref": "polyforge-maintainers"
+    },
+    {
+      "project_id": "cd-platform",
+      "pm_project_key": "CD",
+      "repo_path": "/repos/cd-platform",
+      "owner_ref": "polyforge-maintainers"
+    },
+    {
+      "project_id": "test-platform",
+      "pm_project_key": "TEST",
+      "repo_path": "/repos/test-platform/e2e-platform",
+      "owner_ref": "polyforge-maintainers"
+    },
+    {
+      "project_id": "gateway",
+      "pm_project_key": "GW",
+      "repo_path": "/repos/gateway",
+      "owner_ref": "polyforge-maintainers"
+    }
+  ]
+}

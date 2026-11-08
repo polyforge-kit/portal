@@ -1,0 +1,97 @@
+name: polyforge-local
+
+x-pm-image: &pm-image
+  image: polyforge-pm:local
+  build:
+    context: ../pm-platform
+    dockerfile: Dockerfile
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    network_mode: host
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "port=55432"]
+    environment:
+      POSTGRES_DB: polyforge_pm
+      POSTGRES_USER: polyforge_pm
+      POSTGRES_PASSWORD: ${POLYFORGE_POSTGRES_PASSWORD:?set POLYFORGE_POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 55432 -U polyforge_pm -d polyforge_pm"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    restart: unless-stopped
+    volumes:
+      - pm-postgres-data:/var/lib/postgresql/data
+
+  pm-migrate:
+    <<: *pm-image
+    network_mode: host
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -c
+      - |
+        /usr/local/bin/pm-migrate
+        status=$$?
+        if [ "$$status" -eq 0 ] || [ "$$status" -eq 3 ]; then
+          exit 0
+        fi
+        exit "$$status"
+    environment: &pm-environment
+      DATABASE_URL: postgres://polyforge_pm@127.0.0.1:55432/polyforge_pm?sslmode=disable
+      PGPASSWORD: ${POLYFORGE_POSTGRES_PASSWORD:?set POLYFORGE_POSTGRES_PASSWORD}
+    restart: "no"
+
+  pm-service:
+    <<: *pm-image
+    network_mode: host
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pm-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *pm-environment
+      PM_LISTEN_ADDR: 127.0.0.1:18080
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:18080/readyz"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    restart: unless-stopped
+
+  gateway:
+    image: polyforge-gateway:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    network_mode: host
+    depends_on:
+      pm-service:
+        condition: service_healthy
+    command: ["-inventory", "/etc/polyforge/inventory.json", "-listen", "127.0.0.1:8930"]
+    environment:
+      GIT_CONFIG_COUNT: "4"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /repos/pm-platform
+      GIT_CONFIG_KEY_1: safe.directory
+      GIT_CONFIG_VALUE_1: /repos/cd-platform
+      GIT_CONFIG_KEY_2: safe.directory
+      GIT_CONFIG_VALUE_2: /repos/test-platform/e2e-platform
+      GIT_CONFIG_KEY_3: safe.directory
+      GIT_CONFIG_VALUE_3: /repos/gateway
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:8930/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    restart: unless-stopped
+    volumes:
+      - ../:/repos:ro
+      - ./configs/inventory.compose.example.json:/etc/polyforge/inventory.json:ro
+
+volumes:
+  pm-postgres-data:
