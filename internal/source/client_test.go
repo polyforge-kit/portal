@@ -1,0 +1,144 @@
+package source
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type callerFunc func(context.Context, string, string, map[string]any, any) error
+
+func (f callerFunc) Call(ctx context.Context, endpoint, tool string, args map[string]any, out any) error {
+	return f(ctx, endpoint, tool, args, out)
+}
+
+func assign(out any, value any) error { raw, _ := json.Marshal(value); return json.Unmarshal(raw, out) }
+
+func TestPMCursorRepeatIsPartialAndCountUnknown(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	reader := &LiveReader{Endpoints: map[string]string{"pm": "pm"}, Now: func() time.Time { return now }}
+	reader.Caller = callerFunc(func(_ context.Context, _ string, tool string, args map[string]any, out any) error {
+		if tool == "pm.project_list" {
+			return assign(out, map[string]any{"items": []any{map[string]any{"id": "p1", "key": "EX", "name": "Example", "owner_account_id": "owner", "updated_at": now}}, "next_cursor": nil, "has_more": false})
+		}
+		return assign(out, map[string]any{"items": []any{map[string]any{"id": "i1", "project_key": "EX", "key": "EX-1", "type": "task", "title": "One", "status": "todo", "priority": "high", "updated_at": now}}, "next_cursor": "same", "has_more": true})
+	})
+	result := reader.ReadPM(context.Background(), []string{"EX"})
+	if result.Status.Status != "partial" || result.Status.ErrorCode == nil || *result.Status.ErrorCode != "cursor_repeat" || result.CompleteByKey["EX"] {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+}
+
+func TestPMPageCapAndCorruptContract(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	calls := 0
+	reader := &LiveReader{Endpoints: map[string]string{"pm": "pm", "test": "test"}, Now: func() time.Time { return now }}
+	reader.Caller = callerFunc(func(_ context.Context, _ string, tool string, _ map[string]any, out any) error {
+		if tool == "pm.project_list" {
+			return assign(out, map[string]any{"items": []any{map[string]any{"id": "p", "key": "EX", "name": "Example", "owner_account_id": "o", "updated_at": now}}, "next_cursor": nil, "has_more": false})
+		}
+		if tool == "pm.issue_list" {
+			calls++
+			return assign(out, map[string]any{"items": []any{}, "next_cursor": fmt.Sprintf("page-%d", calls), "has_more": true})
+		}
+		return assign(out, map[string]any{"items": []any{}, "issues": []any{}})
+	})
+	pm := reader.ReadPM(context.Background(), []string{"EX"})
+	if calls != 10 || pm.Status.Status != "partial" || !pm.Status.Truncated || pm.CompleteByKey["EX"] {
+		t.Fatalf("page cap not enforced: calls=%d result=%+v", calls, pm)
+	}
+	jobs := reader.ReadJobs(context.Background(), "test")
+	if jobs.Status.ErrorCode == nil || *jobs.Status.ErrorCode != "contract_invalid" {
+		t.Fatalf("missing has_more accepted: %+v", jobs)
+	}
+}
+
+func TestTimeoutHasStableErrorCode(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	reader := &LiveReader{Endpoints: map[string]string{"publish": "publish"}, Now: func() time.Time { return now }}
+	reader.Caller = callerFunc(func(context.Context, string, string, map[string]any, any) error { return context.DeadlineExceeded })
+	result := reader.ReadJobs(context.Background(), "publish")
+	if result.Status.Status != "unavailable" || result.Status.ErrorCode == nil || *result.Status.ErrorCode != "timeout" {
+		t.Fatalf("unexpected timeout projection: %+v", result.Status)
+	}
+}
+
+func TestJobTruncationAndTeamSelfReport(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	reader := &LiveReader{Endpoints: map[string]string{"build": "build", "team": "team"}, Now: func() time.Time { return now }}
+	reader.Caller = callerFunc(func(_ context.Context, _ string, tool string, _ map[string]any, out any) error {
+		switch tool {
+		case "build.list":
+			return assign(out, map[string]any{"items": []any{map[string]any{"job_id": "b1", "target_id": "t", "state": "succeeded", "stage": "finished", "created_at": now, "updated_at": now, "artifact": map[string]any{"sha256": "abc"}, "evidence_refs": []any{}}}, "has_more": true, "issues": []any{}})
+		case "snapshot":
+			return assign(out, map[string]any{
+				"snapshot": map[string]any{
+					"unread_by_channel": map[string]any{
+						"ops": []any{map[string]any{"id": "m1", "from": "agent-a", "channel": "ops", "body": "blocked", "type": "问题", "ts": int64(1000)}},
+					},
+					"agents":    []any{map[string]any{"agent_id": "agent-a", "last_msg_ts": int64(1000), "last_msg_type": "问题", "has_forward": true, "waking": false}},
+					"decisions": []any{},
+				},
+			})
+		}
+		return fmt.Errorf("unexpected tool %s", tool)
+	})
+	jobs := reader.ReadJobs(context.Background(), "build")
+	if jobs.Status.Status != "partial" || !jobs.Status.Truncated || len(jobs.Items) != 1 {
+		t.Fatalf("unexpected jobs: %+v", jobs)
+	}
+	team := reader.ReadTeam(context.Background())
+	if team.Status.Status != "available" || len(team.Agents) != 1 || len(team.Blockers) != 1 || team.Blockers[0].Type != "问题" {
+		t.Fatalf("unexpected team: %+v", team)
+	}
+}
+
+func TestLiveReaderUsesOfficialMCPClient(t *testing.T) {
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	type projectInput struct {
+		Limit  int    `json:"limit"`
+		Cursor string `json:"cursor,omitempty"`
+	}
+	type issueInput struct {
+		ProjectKey string `json:"project_key"`
+		Limit      int    `json:"limit"`
+		Cursor     string `json:"cursor,omitempty"`
+	}
+	type projectOutput struct {
+		Items      []PMProject `json:"items"`
+		NextCursor *string     `json:"next_cursor"`
+		HasMore    bool        `json:"has_more"`
+	}
+	type issueOutput struct {
+		Items      []Issue `json:"items"`
+		NextCursor *string `json:"next_cursor"`
+		HasMore    bool    `json:"has_more"`
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "fake-pm", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "pm.project_list"}, func(_ context.Context, _ *mcp.CallToolRequest, input projectInput) (*mcp.CallToolResult, projectOutput, error) {
+		if input.Limit != 100 {
+			t.Errorf("project limit = %d", input.Limit)
+		}
+		return nil, projectOutput{Items: []PMProject{{ID: "p", Key: "EX", Name: "Example", OwnerAccountID: "owner", UpdatedAt: now}}}, nil
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "pm.issue_list"}, func(_ context.Context, _ *mcp.CallToolRequest, input issueInput) (*mcp.CallToolResult, issueOutput, error) {
+		if input.Limit != 100 || input.ProjectKey != "EX" {
+			t.Errorf("issue input = %+v", input)
+		}
+		return nil, issueOutput{Items: []Issue{{ID: "i", ProjectKey: "EX", Key: "EX-1", Type: "task", Title: "One", Status: "todo", Priority: "high", UpdatedAt: now}}}, nil
+	})
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true})
+	httpServer := httptest.NewServer(handler)
+	defer httpServer.Close()
+	reader := &LiveReader{Endpoints: map[string]string{"pm": httpServer.URL}, Caller: &SDKCaller{}, Now: func() time.Time { return now }}
+	result := reader.ReadPM(context.Background(), []string{"EX"})
+	if result.Status.Status != "available" || !result.CompleteByKey["EX"] || len(result.Projects) != 1 || len(result.IssuesByProject["EX"]) != 1 {
+		t.Fatalf("unexpected SDK result: %+v", result)
+	}
+}

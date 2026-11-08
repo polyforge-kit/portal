@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Polyforge Field Report</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="masthead">
+    <a class="wordmark" href="#" data-action="portfolio"><span>POLY</span>FORGE</a>
+    <div class="scope"><span class="pulse"></span><span id="scope-label">PORTFOLIO / LIVE READ</span></div>
+    <button class="refresh" type="button" data-action="refresh">刷新现场</button>
+  </header>
+  <main>
+    <section class="hero reveal">
+      <p class="eyebrow">LEADER FIELD REPORT · READ ONLY</p>
+      <h1>把事实和<br><em>猜测</em>分开。</h1>
+      <div class="report-meta">
+        <span id="overall" class="stamp">LOADING</span>
+        <p>本页直接读取 Gateway 当前结果。没有轮询、缓存、健康评分，也不把 agent 自述升级为实证。</p>
+      </div>
+    </section>
+
+    <section id="error-panel" class="error-panel" hidden>
+      <strong>读取失败</strong><p id="error-text"></p><button data-action="refresh">重试</button>
+    </section>
+
+    <section class="source-strip reveal" aria-labelledby="source-title">
+      <div class="section-heading"><p>01 / INGEST</p><h2 id="source-title">事实源</h2></div>
+      <div id="sources" class="source-grid skeleton"></div>
+    </section>
+
+    <section class="split reveal">
+      <article aria-labelledby="projects-title">
+        <div class="section-heading"><p>02 / PROJECTS</p><h2 id="projects-title">项目现场</h2></div>
+        <div id="projects" class="project-list skeleton"></div>
+      </article>
+      <aside class="team-panel" aria-labelledby="team-title">
+        <div class="section-heading"><p>03 / SELF REPORT</p><h2 id="team-title">团队信号</h2></div>
+        <div id="team"></div>
+      </aside>
+    </section>
+
+    <section id="detail" class="detail reveal" hidden aria-labelledby="detail-title">
+      <div class="detail-head"><div class="section-heading"><p>04 / DRILL DOWN</p><h2 id="detail-title">项目拆解</h2></div><button data-action="portfolio">返回组合</button></div>
+      <div id="detail-body"></div>
+    </section>
+
+    <section class="evidence reveal" aria-labelledby="evidence-title">
+      <div class="section-heading"><p>05 / TRACE</p><h2 id="evidence-title">证据与未知</h2></div>
+      <div class="evidence-columns"><div><h3>Evidence refs</h3><ol id="evidence-list"></ol></div><div><h3>Unknown / conflict</h3><ul id="unknown-list"></ul></div></div>
+    </section>
+  </main>
+  <footer><span>POLYFORGE OVERVIEW V1</span><span id="observed">等待本次观察…</span></footer>
+  <script src="/app.js" defer></script>
+</body>
+</html>
