@@ -47,7 +47,7 @@ Use the equivalent `docker-compose` commands on hosts that install Compose as a 
 
 The local image names are `polyforge-pm:local` and `polyforge-gateway:local`; this workflow does not seed PM data and does not push either image. `pm-migrate` accepts its documented exit code `3` (all migrations already applied), so recreating the one-shot container remains successful.
 
-The stack uses Linux `network_mode: host` deliberately because PM and Gateway reject non-loopback listeners. PostgreSQL binds only `127.0.0.1:55432`, PM binds `127.0.0.1:18080`, and Gateway binds `127.0.0.1:8930`; there are no bridge port mappings. Docker Desktop or Colima on macOS runs containers inside a VM, so this topology is not guaranteed to reach build/publish/test/team workers running on the macOS host.
+The stack uses Linux `network_mode: host` deliberately because PM and Gateway reject non-loopback listeners. PostgreSQL binds only `127.0.0.1:55433`, PM binds `127.0.0.1:18080`, and Gateway binds `127.0.0.1:8930`; there are no bridge port mappings. Docker Desktop or Colima on macOS runs containers inside a VM, so this topology is not guaranteed to reach build/publish/test/team workers running on the macOS host.
 
 `configs/inventory.compose.example.json` identifies build (`8910`), publish (`8911`), test (`8920`), and team (`8900`) as loopback endpoints, but Compose does not start them. They must already be external services/workers in the same Linux host network. When absent, Gateway reports those sources as `unavailable` and the overview as `partial`; it never invents healthy results. The repository tree is mounted read-only at `/repos`, and Git trust is limited to the four configured evidence paths.
 

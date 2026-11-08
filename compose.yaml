@@ -10,13 +10,13 @@ services:
   postgres:
     image: postgres:17-alpine
     network_mode: host
-    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "port=55432"]
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "port=55433"]
     environment:
       POSTGRES_DB: polyforge_pm
       POSTGRES_USER: polyforge_pm
       POSTGRES_PASSWORD: ${POLYFORGE_POSTGRES_PASSWORD:?set POLYFORGE_POSTGRES_PASSWORD}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 55432 -U polyforge_pm -d polyforge_pm"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 55433 -U polyforge_pm -d polyforge_pm"]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -41,7 +41,7 @@ services:
         fi
         exit "$$status"
     environment: &pm-environment
-      DATABASE_URL: postgres://polyforge_pm@127.0.0.1:55432/polyforge_pm?sslmode=disable
+      DATABASE_URL: postgres://polyforge_pm@127.0.0.1:55433/polyforge_pm?sslmode=disable
       PGPASSWORD: ${POLYFORGE_POSTGRES_PASSWORD:?set POLYFORGE_POSTGRES_PASSWORD}
     restart: "no"
 
