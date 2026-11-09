@@ -197,3 +197,85 @@ func TestLiveReaderUsesOfficialMCPClient(t *testing.T) {
 		t.Fatalf("unexpected SDK result: %+v", result)
 	}
 }
+
+func TestSDKCallerWorksFromNestedMCPHandler(t *testing.T) {
+	type listOutput struct {
+		Items   []string `json:"items"`
+		Issues  []string `json:"issues"`
+		HasMore bool     `json:"has_more"`
+	}
+
+	upstream := mcp.NewServer(&mcp.Implementation{Name: "fake-build", Version: "1"}, nil)
+	mcp.AddTool(upstream, &mcp.Tool{Name: "build.list"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, listOutput, error) {
+		return nil, listOutput{Items: []string{}, Issues: []string{}}, nil
+	})
+	upstreamHTTP := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+		return upstream
+	}, nil))
+	defer upstreamHTTP.Close()
+
+	caller := &SDKCaller{}
+	var direct listOutput
+	if err := caller.Call(context.Background(), upstreamHTTP.URL, "build.list", map[string]any{}, &direct); err != nil {
+		t.Fatalf("direct call failed: %v", err)
+	}
+
+	proxy := mcp.NewServer(&mcp.Implementation{Name: "fake-gateway", Version: "1"}, nil)
+	mcp.AddTool(proxy, &mcp.Tool{Name: "proxy"}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, listOutput, error) {
+		var output listOutput
+		if err := caller.Call(ctx, upstreamHTTP.URL, "build.list", map[string]any{}, &output); err != nil {
+			return nil, listOutput{}, err
+		}
+		return nil, output, nil
+	})
+	proxyHTTP := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+		return proxy
+	}, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true}))
+	defer proxyHTTP.Close()
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1"}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{
+		Endpoint: proxyHTTP.URL, DisableStandaloneSSE: true, MaxRetries: -1,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "proxy", Arguments: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError {
+		raw, _ := json.Marshal(result.Content)
+		t.Fatalf("nested call returned tool error: %s", raw)
+	}
+	structured, ok := result.StructuredContent.(map[string]any)
+	if !ok || structured["has_more"] != false {
+		t.Fatalf("unexpected nested result: %#v", result.StructuredContent)
+	}
+}
+
+func TestValueFreeContextPreservesCancellationAndDeadline(t *testing.T) {
+	type contextKey struct{}
+	deadline := time.Now().Add(time.Second)
+	parent, cancel := context.WithDeadline(context.WithValue(context.Background(), contextKey{}, "inbound"), deadline)
+	ctx, release := context.WithTimeout(valueFreeContext{Context: parent}, callTimeout)
+	defer release()
+
+	if value := ctx.Value(contextKey{}); value != nil {
+		t.Fatalf("context value leaked: %v", value)
+	}
+	gotDeadline, ok := ctx.Deadline()
+	if !ok || !gotDeadline.Equal(deadline) {
+		t.Fatalf("deadline = %v, %v; want %v, true", gotDeadline, ok, deadline)
+	}
+	cancel()
+	select {
+	case <-ctx.Done():
+		if ctx.Err() != context.Canceled {
+			t.Fatalf("context error = %v; want %v", ctx.Err(), context.Canceled)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancellation did not propagate")
+	}
+}

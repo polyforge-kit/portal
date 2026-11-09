@@ -27,8 +27,16 @@ type SDKCaller struct {
 	HTTPClient *http.Client
 }
 
+type valueFreeContext struct {
+	context.Context
+}
+
+func (valueFreeContext) Value(any) any { return nil }
+
 func (c *SDKCaller) Call(ctx context.Context, endpoint, tool string, arguments map[string]any, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	// Inbound MCP contexts contain SDK-private protocol values that must not be
+	// reused by a new outbound MCP session. Cancellation and deadlines still flow.
+	ctx, cancel := context.WithTimeout(valueFreeContext{Context: ctx}, callTimeout)
 	defer cancel()
 	client := mcp.NewClient(&mcp.Implementation{Name: "polyforge-gateway", Version: "0.1.0"}, nil)
 	httpClient := c.HTTPClient
