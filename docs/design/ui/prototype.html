@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polyforge 控制平台交互原型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #edf0ed;
+      --surface: #f8f9f6;
+      --surface-raised: #ffffff;
+      --surface-muted: #e8ece8;
+      --surface-strong: #dbe2dc;
+      --ink: #17201b;
+      --ink-muted: #5d6a62;
+      --line: #cdd5cf;
+      --line-strong: #aebbb2;
+      --accent: #087e8b;
+      --accent-soft: #d8edef;
+      --accent-ink: #075b64;
+      --good: #18734d;
+      --good-soft: #dcefe5;
+      --warning: #9a5b12;
+      --warning-soft: #f5e7cf;
+      --danger: #a43e42;
+      --danger-soft: #f6dddd;
+      --unknown: #626b78;
+      --unknown-soft: #e4e7eb;
+      --shadow: 0 18px 45px rgba(26, 44, 33, .10);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --focus: #087e8b;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #121714;
+      --surface: #181e1a;
+      --surface-raised: #202722;
+      --surface-muted: #29312b;
+      --surface-strong: #343e36;
+      --ink: #edf3ee;
+      --ink-muted: #aab7ad;
+      --line: #38443b;
+      --line-strong: #536156;
+      --accent: #61c9d2;
+      --accent-soft: #173f43;
+      --accent-ink: #a2e4e9;
+      --good: #78d4a7;
+      --good-soft: #1d3b2d;
+      --warning: #edb765;
+      --warning-soft: #49371d;
+      --danger: #f0999d;
+      --danger-soft: #4b292b;
+      --unknown: #bac2ce;
+      --unknown-soft: #343b45;
+      --shadow: 0 22px 55px rgba(0, 0, 0, .32);
+      --focus: #61c9d2;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 84% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 31rem),
+        linear-gradient(90deg, color-mix(in srgb, var(--line) 22%, transparent) 1px, transparent 1px),
+        linear-gradient(color-mix(in srgb, var(--line) 16%, transparent) 1px, transparent 1px),
+        var(--bg);
+      background-size: auto, 28px 28px, 28px 28px, auto;
+      font-family: "IBM Plex Sans", "Aptos", "Noto Sans SC", "PingFang SC", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    button, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus) 72%, transparent);
+      outline-offset: 3px;
+    }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    [hidden] { display: none !important; }
+    svg { width: 18px; height: 18px; flex: 0 0 auto; }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      grid-template-rows: 64px minmax(0, 1fr);
+    }
+
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 0 22px;
+      background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      letter-spacing: -.02em;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #f5ffff;
+      background: var(--accent-ink);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+    }
+    html[data-theme="dark"] .brand-mark { color: #0e2528; background: var(--accent); }
+    .prototype-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .topbar-spacer { flex: 1; }
+    .scenario-control { display: flex; align-items: center; gap: 8px; }
+    .scenario-control label { color: var(--ink-muted); font-size: 12px; }
+    .scenario-control select {
+      min-height: 36px;
+      max-width: 172px;
+      padding: 6px 32px 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+    }
+    .icon-button {
+      width: 38px;
+      height: 38px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+    }
+    .icon-button:hover { background: var(--surface-muted); }
+
+    .sidebar {
+      grid-row: 2;
+      padding: 18px 14px;
+      background: color-mix(in srgb, var(--surface) 95%, transparent);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .nav-kicker {
+      padding: 0 10px;
+      color: var(--ink-muted);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-button {
+      width: 100%;
+      min-height: 43px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 11px;
+      border: 0;
+      border-radius: 10px;
+      color: var(--ink-muted);
+      background: transparent;
+      text-align: left;
+    }
+    .nav-button:hover { color: var(--ink); background: var(--surface-muted); }
+    .nav-button[aria-current="page"] {
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+    .nav-button .nav-count {
+      margin-left: auto;
+      min-width: 23px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      color: var(--ink-muted);
+      background: var(--surface-raised);
+      font-size: 11px;
+      text-align: center;
+    }
+    .sidebar-note {
+      margin-top: auto;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      color: var(--ink-muted);
+      background: var(--surface-raised);
+      font-size: 12px;
+    }
+    .sidebar-note strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 12px; }
+
+    .main {
+      grid-column: 2;
+      grid-row: 2;
+      min-width: 0;
+      padding: 28px clamp(18px, 3vw, 44px) 52px;
+    }
+    .content { max-width: 1320px; margin: 0 auto; }
+    .page-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+    .eyebrow {
+      margin: 0 0 5px;
+      color: var(--accent-ink);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(25px, 3vw, 36px); line-height: 1.18; letter-spacing: -.035em; font-weight: 650; }
+    h2 { font-size: 17px; line-height: 1.3; font-weight: 650; }
+    h3 { font-size: 14px; font-weight: 650; }
+    .page-lead { max-width: 720px; margin-top: 7px; color: var(--ink-muted); }
+    .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .quiet-button, .primary-button, .back-button, .type-tab, .evidence-button {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+    }
+    .quiet-button:hover, .back-button:hover, .evidence-button:hover { background: var(--surface-muted); }
+    .primary-button { color: #f4ffff; border-color: transparent; background: var(--accent-ink); }
+    html[data-theme="dark"] .primary-button { color: #102326; background: var(--accent); }
+    .back-button { padding-left: 9px; color: var(--ink-muted); }
+    .evidence-button { min-height: 32px; padding: 5px 8px; color: var(--accent-ink); font-size: 12px; }
+
+    .scenario-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+      border-radius: var(--radius-md);
+    }
+    .scenario-alert strong { display: block; color: var(--ink); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .metric {
+      min-width: 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface-raised);
+      box-shadow: 0 4px 18px rgba(20, 40, 27, .035);
+    }
+    .metric-label { color: var(--ink-muted); font-size: 12px; }
+    .metric-value { margin-top: 3px; font-size: 27px; font-weight: 650; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .metric-note { margin-top: 3px; color: var(--ink-muted); font-size: 11px; }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(290px, .8fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--surface-raised);
+      box-shadow: 0 8px 26px rgba(20, 40, 27, .04);
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 17px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-subtitle { margin-top: 3px; color: var(--ink-muted); font-size: 12px; }
+    .attention-list, .project-list, .source-list, .record-list { display: grid; }
+    .attention-row, .source-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .attention-row:last-child, .source-row:last-child { border-bottom: 0; }
+    .attention-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .attention-copy { margin-top: 3px; color: var(--ink-muted); font-size: 12px; }
+    .attention-copy strong { color: var(--ink); font-weight: 600; }
+    .attention-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .status.available { color: var(--good); background: var(--good-soft); }
+    .status.partial, .status.stale { color: var(--warning); background: var(--warning-soft); }
+    .status.unavailable { color: var(--danger); background: var(--danger-soft); }
+    .status.unknown { color: var(--unknown); background: var(--unknown-soft); }
+    .status.blocker::before { border-radius: 2px; transform: rotate(45deg); }
+    .quality { color: var(--ink-muted); font-size: 11px; }
+
+    .projects-panel { margin-top: 18px; }
+    .project-row {
+      display: grid;
+      grid-template-columns: minmax(190px, 1.4fr) minmax(120px, .65fr) repeat(3, minmax(105px, .6fr)) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .project-row:last-child { border-bottom: 0; }
+    .project-row.header {
+      padding-top: 10px;
+      padding-bottom: 10px;
+      color: var(--ink-muted);
+      background: var(--surface);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .project-open {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0;
+      border: 0;
+      color: inherit;
+      background: transparent;
+      text-align: left;
+    }
+    .project-open:hover strong { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+    .project-avatar {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .project-name { min-width: 0; }
+    .project-name strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .project-name small { display: block; color: var(--ink-muted); font-size: 11px; }
+    .fact-cell { min-width: 0; }
+    .fact-cell strong { display: block; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .fact-cell small { display: block; color: var(--ink-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; color: var(--ink-muted); font-size: 12px; }
+    .breadcrumb button { padding: 0; border: 0; color: var(--accent-ink); background: transparent; }
+    .project-summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(130px, .55fr));
+      gap: 1px;
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--line);
+      overflow: hidden;
+    }
+    .summary-cell { padding: 16px; background: var(--surface-raised); }
+    .summary-cell small { display: block; color: var(--ink-muted); font-size: 11px; }
+    .summary-cell strong { display: block; margin-top: 3px; font-size: 15px; }
+    .summary-cell:first-child strong { font-size: 19px; }
+    .owner-conflict { margin-top: 5px; color: var(--warning); font-size: 11px; }
+
+    .type-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 14px;
+      padding: 4px;
+      width: fit-content;
+      max-width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--surface-raised);
+      overflow-x: auto;
+    }
+    .type-tab { min-height: 34px; border-color: transparent; background: transparent; white-space: nowrap; }
+    .type-tab[aria-selected="true"] { color: var(--accent-ink); background: var(--accent-soft); font-weight: 650; }
+
+    .records-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 18px;
+      align-items: start;
+    }
+    .record-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(180px, 1.3fr) minmax(105px, .65fr) minmax(130px, .8fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 18px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      text-align: left;
+    }
+    .record-row:hover { background: var(--surface); }
+    .record-row:last-child { border-bottom: 0; }
+    .record-title { min-width: 0; }
+    .record-title strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .record-title small { display: block; color: var(--ink-muted); font-size: 11px; }
+    .record-value { color: var(--ink-muted); font-size: 12px; }
+    .record-arrow { color: var(--accent-ink); }
+    .context-panel { padding: 17px; }
+    .context-panel h3 { margin-bottom: 12px; }
+    .context-fact { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12px; }
+    .context-fact span { color: var(--ink-muted); }
+    .context-fact strong { text-align: right; font-weight: 600; }
+    .context-note { margin-top: 13px; padding: 11px; color: var(--ink-muted); background: var(--surface); border-radius: var(--radius-sm); font-size: 11px; }
+
+    .detail-shell { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+    .detail-main { padding: 20px; }
+    .detail-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+    .detail-id { margin-top: 4px; color: var(--ink-muted); font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 22px; margin-top: 8px; }
+    .detail-fact { padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .detail-fact dt { color: var(--ink-muted); font-size: 11px; }
+    .detail-fact dd { margin: 4px 0 0; font-weight: 600; }
+    .detail-fact code { font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; font-size: 12px; word-break: break-all; }
+    .detail-section { margin-top: 20px; }
+    .detail-section h3 { margin-bottom: 9px; }
+    .detail-section p { color: var(--ink-muted); }
+    .trace {
+      display: grid;
+      gap: 9px;
+      padding-left: 4px;
+    }
+    .trace-step { display: grid; grid-template-columns: 14px minmax(0,1fr); gap: 9px; color: var(--ink-muted); font-size: 12px; }
+    .trace-step::before { content: ""; width: 8px; height: 8px; margin-top: 5px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface-raised); }
+    .trace-step strong { color: var(--ink); }
+
+    .drawer-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 14, 10, .28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+    .drawer-scrim.open { opacity: 1; pointer-events: auto; }
+    .evidence-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      z-index: 50;
+      width: min(430px, 100%);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-raised);
+      border-left: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      transform: translateX(102%);
+      transition: transform 190ms ease;
+    }
+    .evidence-drawer.open { transform: translateX(0); }
+    .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px; border-bottom: 1px solid var(--line); }
+    .drawer-body { padding: 20px; overflow-y: auto; }
+    .drawer-summary { padding: 14px; margin-bottom: 18px; background: var(--surface); border-radius: var(--radius-md); }
+    .drawer-summary strong { display: block; }
+    .drawer-summary span { display: block; margin-top: 4px; color: var(--ink-muted); font-size: 12px; }
+    .evidence-list { display: grid; gap: 10px; }
+    .evidence-item { padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .evidence-item:last-child { border-bottom: 0; }
+    .evidence-item dt { color: var(--ink-muted); font-size: 11px; }
+    .evidence-item dd { margin: 4px 0 0; font-size: 13px; word-break: break-word; }
+    .evidence-item code { font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; font-size: 11px; }
+    .drawer-note { margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 11px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      z-index: 70;
+      max-width: calc(100% - 32px);
+      padding: 9px 13px;
+      color: var(--surface-raised);
+      background: var(--ink);
+      border-radius: 9px;
+      box-shadow: var(--shadow);
+      transform: translate(-50%, 18px);
+      opacity: 0;
+      pointer-events: none;
+      transition: 160ms ease;
+      font-size: 12px;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 1080px) {
+      .app-shell { grid-template-columns: 76px minmax(0, 1fr); }
+      .sidebar { padding-inline: 10px; }
+      .nav-kicker, .nav-label, .nav-count, .sidebar-note { display: none; }
+      .nav-button { justify-content: center; padding-inline: 8px; }
+      .project-row { grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(95px, .6fr)) auto; }
+      .project-row .owner-column { display: none; }
+      .records-layout { grid-template-columns: minmax(0, 1fr) 280px; }
+    }
+
+    @media (max-width: 820px) {
+      .topbar { padding-inline: 14px; gap: 10px; }
+      .brand span { display: none; }
+      .scenario-control label { display: none; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .overview-grid, .records-layout, .detail-shell { grid-template-columns: 1fr; }
+      .project-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .record-row { grid-template-columns: minmax(160px, 1.2fr) minmax(100px, .6fr) auto; }
+      .record-row .record-secondary { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .app-shell { display: block; }
+      .topbar { min-height: 58px; position: sticky; }
+      .prototype-flag { max-width: 135px; overflow: hidden; text-overflow: ellipsis; }
+      .scenario-control { order: 5; width: 100%; }
+      .scenario-control select { width: 100%; max-width: none; }
+      .topbar { flex-wrap: wrap; padding-block: 9px; }
+      .sidebar {
+        position: static;
+        z-index: 15;
+        flex-direction: row;
+        padding: 7px 10px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+      }
+      .nav-list { display: flex; gap: 5px; }
+      .nav-button { width: auto; min-width: 44px; }
+      .main { padding: 22px 14px 42px; }
+      .page-head { display: grid; }
+      .head-actions { justify-content: flex-start; }
+      .metrics { gap: 8px; }
+      .metric { padding: 13px; }
+      .metric-value { font-size: 23px; }
+      .project-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+      .project-row.header, .project-row .fact-cell { display: none; }
+      .project-summary { grid-template-columns: 1fr; }
+      .record-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .record-row .record-value { display: none; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .detail-title { display: grid; }
+      .attention-row, .source-row { align-items: start; }
+      .attention-meta { justify-content: flex-start; }
+    }
+
+    @media (pointer: coarse) {
+      button, select { min-height: 44px; }
+      .icon-button { width: 44px; height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="sr-only" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-project" viewBox="0 0 24 24"><path d="M4 6.5h6l2-2h8v15H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 9h16" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.3 8.3 0 0 1 8.8 4 8.3 8.3 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-evidence" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 3v5h5M8 12h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v5M12 17.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">P</span><span>Polyforge</span></div>
+      <div class="prototype-flag"><svg aria-hidden="true"><use href="#i-info"></use></svg>交互原型 · 示例数据</div>
+      <div class="topbar-spacer"></div>
+      <div class="scenario-control">
+        <label for="scenario-select">对齐场景</label>
+        <select id="scenario-select" aria-label="切换示例状态">
+          <option value="standard">标准示例</option>
+          <option value="degraded">来源不可用</option>
+          <option value="integrity">数据不完整</option>
+        </select>
+      </div>
+      <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题"><svg aria-hidden="true"><use href="#i-moon"></use></svg></button>
+    </header>
+
+    <aside class="sidebar" aria-label="统一导航">
+      <div class="nav-kicker">控制台</div>
+      <nav class="nav-list">
+        <button class="nav-button" type="button" data-nav="overview" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"></use></svg><span class="nav-label">全局状态</span><span class="nav-count">3</span></button>
+        <button class="nav-button" type="button" data-nav="project"><svg aria-hidden="true"><use href="#i-project"></use></svg><span class="nav-label">项目现场</span></button>
+        <button class="nav-button" type="button" data-nav="detail"><svg aria-hidden="true"><use href="#i-list"></use></svg><span class="nav-label">当前明细</span></button>
+      </nav>
+      <div class="sidebar-note"><strong>只读状态面</strong>当前原型只呈现 <code>polyforge.overview.v1</code> 已有查看能力，不包含触发、重跑、发布或写回。</div>
+    </aside>
+
+    <main class="main" id="main-content" tabindex="-1">
+      <div class="content" id="view-root"></div>
+    </main>
+  </div>
+
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+  <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+    <div class="drawer-head"><div><p class="eyebrow">来源与证据</p><h2 id="drawer-title">事实依据</h2></div><button class="icon-button" id="drawer-close" type="button" aria-label="关闭证据抽屉"><svg aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+      const typeLabels = { tasks: '任务', build: 'Build', test: 'Test', publish: 'Publish', git: 'Git' };
+      const statusLabels = { available: '可用', partial: '部分可用', unavailable: '不可用', unknown: '未知', stale: '已过时' };
+      const projects = {
+        atlas: {
+          id: 'atlas', initials: 'AT', name: 'Atlas Web', pmKey: 'DIA', status: 'partial', owner: 'team-atlas', work: '12 项 · 3 进行中', delivery: 'Build 通过', git: 'main · clean', updated: '11:24',
+          summary: { work: '12', delivery: '3 / 3 可关联', git: 'main · clean' },
+          blocker: 'QA 环境证书将于 11 月 13 日到期', blockerFrom: 'agent-ops',
+          records: {
+            tasks: [
+              { id: 'DIA-42', title: '统一登录态续期提示', state: '进行中', secondary: '高优先级', updated: '11:18', owner: 'Lin', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-42', description: '梳理失效前提示与恢复路径；当前任务事实来自 PM。' },
+              { id: 'DIA-39', title: '控制台空状态文案', state: '待处理', secondary: '普通', updated: '10:42', owner: 'Mira', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-39', description: '补齐无项目、无任务与来源不可用三类只读状态。' },
+              { id: 'DIA-37', title: '证据抽屉信息层级', state: '已完成', secondary: '普通', updated: '昨天', owner: 'Chen', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-37', description: '将 quality、观测时间与来源更新时间从主列表收进证据层。' }
+            ],
+            build: [
+              { id: 'build-218', title: 'atlas-web / linux-amd64', state: '成功', secondary: 'a8f51d2', updated: '11:12', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:218', description: '构建产物已生成；当前界面只展示事实，不提供下载或重跑。' },
+              { id: 'build-217', title: 'atlas-web / linux-amd64', state: '成功', secondary: 'f4210bf', updated: '昨天', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:217', description: '上一条可关联构建记录。' }
+            ],
+            test: [
+              { id: 'test-91', title: 'Atlas 回归测试', state: '126 / 128 通过', secondary: '2 失败', updated: '11:20', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:91', description: '失败是测试事实，不自动命名为 blocker。显式 blocker 仅来自 team 来源。' },
+              { id: 'test-90', title: 'Atlas 冒烟测试', state: '32 / 32 通过', secondary: '完成', updated: '昨天', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:90', description: '冒烟测试完整返回。' }
+            ],
+            publish: [
+              { id: 'publish-31', title: 'atlas-web v0.14.2', state: '已发布', secondary: 'build-218', updated: '11:22', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:31', description: '发布记录与 build-218 通过产物摘要关联。' },
+              { id: 'publish-30', title: 'atlas-web v0.14.1', state: '已发布', secondary: 'build-214', updated: '11 月 9 日', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:30', description: '上一版本发布事实。' }
+            ],
+            git: [
+              { id: 'a8f51d2', title: 'feat: align evidence drawer', state: 'main', secondary: 'clean', updated: '11:08', owner: 'Lin', quality: 'verified', source: 'git:atlas', evidence: 'git:atlas:HEAD', description: '本机只读 Git 观测；HEAD、分支与工作区状态已验证。' }
+            ]
+          }
+        },
+        gateway: {
+          id: 'gateway', initials: 'GW', name: 'Polyforge Gateway', pmKey: 'DIA', status: 'partial', owner: 'integration-owner', work: '8 项 · 1 进行中', delivery: '3 来源可用', git: 'main · clean', updated: '10:56',
+          summary: { work: '8', delivery: 'Build / Test / Publish', git: 'main · clean' }, ownerConflict: 'PM owner 为 gateway-test',
+          records: {
+            tasks: [{ id: 'DIA-51', title: '控制平台首稿交互原型', state: '进行中', secondary: '高优先级', updated: '10:51', owner: 'QY', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-51', description: '以统一导航承载全局、项目与明细，不拆成四套后台。' }],
+            build: [{ id: 'build-224', title: 'gateway / linux-amd64', state: '成功', secondary: 'ebd08e8', updated: '10:44', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:224', description: 'Gateway 构建事实。' }],
+            test: [{ id: 'test-98', title: 'Gateway Go 测试', state: '全部通过', secondary: '6 packages', updated: '10:47', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:98', description: '测试结果完整。' }],
+            publish: [{ id: 'publish-36', title: 'gateway v0.1.0', state: '已发布', secondary: 'build-224', updated: '10:49', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:36', description: '只读发布事实。' }],
+            git: [{ id: 'ebd08e8', title: 'fix: isolate nested MCP client context', state: 'main', secondary: 'clean', updated: '11 月 9 日', owner: 'QY', quality: 'verified', source: 'git:gateway', evidence: 'git:gateway:HEAD', description: '本机 Git 证据。' }]
+          }
+        },
+        foundry: {
+          id: 'foundry', initials: 'FD', name: 'Foundry CLI', pmKey: 'FDY', status: 'available', owner: 'team-tools', work: '5 项 · 0 进行中', delivery: '最新链路完整', git: 'release/2.4 · clean', updated: '昨天',
+          summary: { work: '5', delivery: '链路完整', git: 'release/2.4 · clean' },
+          records: {
+            tasks: [{ id: 'FDY-18', title: '2.4 发布收尾', state: '已完成', secondary: '普通', updated: '昨天', owner: 'Mika', quality: 'verified', source: 'pm', evidence: 'pm:issue:FDY-18', description: '发布收尾任务。' }],
+            build: [{ id: 'build-211', title: 'foundry-cli / universal', state: '成功', secondary: '41ab992', updated: '昨天', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:211', description: '构建成功。' }],
+            test: [{ id: 'test-84', title: 'Foundry CLI 跨平台测试', state: '全部通过', secondary: '84 / 84', updated: '昨天', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:84', description: '测试完整。' }],
+            publish: [{ id: 'publish-27', title: 'foundry-cli v2.4.0', state: '已发布', secondary: 'build-211', updated: '昨天', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:27', description: '发布成功。' }],
+            git: [{ id: '41ab992', title: 'chore: release foundry 2.4', state: 'release/2.4', secondary: 'clean', updated: '昨天', owner: 'Mika', quality: 'verified', source: 'git:foundry', evidence: 'git:foundry:HEAD', description: '本机 Git 证据。' }]
+          }
+        }
+      };
+
+      const state = {
+        view: 'overview', projectId: 'atlas', type: 'tasks',
+        selected: { tasks: 'DIA-42', build: 'build-218', test: 'test-91', publish: 'publish-31', git: 'a8f51d2' },
+        scenario: 'standard', theme: 'light', drawer: null, drawerReturn: null
+      };
+
+      const root = document.getElementById('view-root');
+      const main = document.getElementById('main-content');
+      const drawer = document.getElementById('evidence-drawer');
+      const scrim = document.getElementById('drawer-scrim');
+      const drawerBody = document.getElementById('drawer-body');
+      const drawerTitle = document.getElementById('drawer-title');
+      const themeButton = document.getElementById('theme-toggle');
+      const scenarioSelect = document.getElementById('scenario-select');
+      const toast = document.getElementById('toast');
+      let toastTimer;
+
+      const project = () => projects[state.projectId];
+      const records = () => project().records[state.type];
+      const currentRecord = () => records().find(item => item.id === state.selected[state.type]) || records()[0];
+      const status = value => `<span class="status ${value}">${statusLabels[value] || value}</span>`;
+      const evidenceButton = (key, label = '证据') => `<button class="evidence-button" type="button" data-evidence="${key}">${icon('evidence')}${label}</button>`;
+      const scenarioStatus = (projectId, source, fallback) => {
+        if (state.scenario === 'degraded' && projectId === 'gateway' && source === 'build') return 'unavailable';
+        if (state.scenario === 'integrity' && projectId === 'atlas' && source === 'test') return 'partial';
+        return fallback;
+      };
+
+      function scenarioAlert() {
+        if (state.scenario === 'standard') return '';
+        const copy = state.scenario === 'degraded'
+          ? '<strong>来源不可用示例</strong>Gateway 的 Build 来源不可达；相关交付事实显示未知，不推断为失败或 blocker。'
+          : '<strong>数据完整性示例</strong>Atlas Test 返回 truncated、Publish 已过时，并出现 owner 冲突；主视图只提示影响，细节进入证据抽屉。';
+        return `<div class="scenario-alert" role="status">${icon('alert')}<div>${copy}</div></div>`;
+      }
+
+      function renderOverview() {
+        const attentionCount = state.scenario === 'standard' ? 2 : 3;
+        root.innerHTML = `
+          <div class="page-head">
+            <div><p class="eyebrow">全局状态</p><h1>项目现在怎么样</h1><p class="page-lead">先看需要关注的事实，再进入项目现场。状态来自静态示例，不代表真实在线环境。</p></div>
+            <div class="head-actions">${evidenceButton('portfolio', '组合证据')}</div>
+          </div>
+          ${scenarioAlert()}
+          <section class="metrics" aria-label="全局摘要">
+            <div class="metric"><div class="metric-label">项目</div><div class="metric-value">3</div><div class="metric-note">inventory 已验证</div></div>
+            <div class="metric"><div class="metric-label">需关注</div><div class="metric-value">${attentionCount}</div><div class="metric-note">影响判断的事实</div></div>
+            <div class="metric"><div class="metric-label">显式 blocker</div><div class="metric-value">1</div><div class="metric-note">仅来自 team 自报</div></div>
+            <div class="metric"><div class="metric-label">未知字段</div><div class="metric-value">${state.scenario === 'standard' ? 2 : 4}</div><div class="metric-note">不补猜测值</div></div>
+          </section>
+          <div class="overview-grid">
+            <section class="panel" aria-labelledby="attention-title">
+              <div class="panel-head"><div><h2 id="attention-title">需关注</h2><p class="panel-subtitle">失败、不可用和 blocker 分开表达</p></div><span class="quality">更新于 11:24</span></div>
+              <div class="attention-list">
+                <div class="attention-row"><div><div class="attention-title">Atlas Web ${status('partial')}</div><p class="attention-copy"><strong>显式 blocker：</strong>QA 环境证书将于 11 月 13 日到期</p></div><div class="attention-meta">${evidenceButton('team:atlas:blocker')}</div></div>
+                <div class="attention-row"><div><div class="attention-title">Polyforge Gateway ${status('unknown')}</div><p class="attention-copy"><strong>Team 来源不可用：</strong>agents 与 blockers 保持未知，不自动称为 blocker</p></div><div class="attention-meta">${evidenceButton('team:gateway')}</div></div>
+                ${state.scenario === 'degraded' ? `<div class="attention-row"><div><div class="attention-title">Gateway Build ${status('unavailable')}</div><p class="attention-copy"><strong>来源不可达：</strong>最新构建未知，不等于构建失败</p></div><div class="attention-meta">${evidenceButton('build:gateway:offline')}</div></div>` : ''}
+                ${state.scenario === 'integrity' ? `<div class="attention-row"><div><div class="attention-title">Atlas Test ${status('partial')}</div><p class="attention-copy"><strong>返回已截断：</strong>计数不可视为完整全集</p></div><div class="attention-meta">${evidenceButton('test:atlas:truncated')}</div></div>` : ''}
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="sources-title">
+              <div class="panel-head"><div><h2 id="sources-title">来源概览</h2><p class="panel-subtitle">细节按需展开</p></div></div>
+              <div class="source-list">
+                ${sourceRow('PM', 'available', '3 项目 · 25 工作项', 'pm')}
+                ${sourceRow('Build', state.scenario === 'degraded' ? 'unavailable' : 'available', state.scenario === 'degraded' ? 'Gateway 未知' : '最新链路可读', 'build')}
+                ${sourceRow('Test', state.scenario === 'integrity' ? 'partial' : 'available', state.scenario === 'integrity' ? '1 返回截断' : '最新结果可读', 'test')}
+                ${sourceRow('Publish', state.scenario === 'integrity' ? 'stale' : 'available', state.scenario === 'integrity' ? '观测比来源晚 26h' : '最新发布可读', 'publish')}
+                ${sourceRow('Team', 'partial', '1 项目不可用', 'team')}
+                ${sourceRow('Git', 'available', '3 worktree 已验证', 'git')}
+              </div>
+            </section>
+          </div>
+          <section class="panel projects-panel" aria-labelledby="projects-title">
+            <div class="panel-head"><div><h2 id="projects-title">所有项目</h2><p class="panel-subtitle">点击项目进入同一控制平台中的项目现场</p></div></div>
+            <div class="project-list">
+              <div class="project-row header" aria-hidden="true"><span>项目</span><span class="owner-column">Owner</span><span>工作项</span><span>交付</span><span>Git</span><span></span></div>
+              ${Object.values(projects).map(projectRow).join('')}
+            </div>
+          </section>`;
+      }
+
+      function sourceRow(name, value, copy, key) {
+        return `<div class="source-row"><div><strong>${name}</strong><p class="panel-subtitle">${copy}</p></div><div class="attention-meta">${status(value)}${evidenceButton('source:' + key)}</div></div>`;
+      }
+
+      function projectRow(p) {
+        const deliveryStatus = scenarioStatus(p.id, 'build', p.status === 'available' ? 'available' : 'partial');
+        const deliveryCopy = state.scenario === 'degraded' && p.id === 'gateway' ? 'Build 未知' : p.delivery;
+        return `<div class="project-row">
+          <button class="project-open" type="button" data-project="${p.id}"><span class="project-avatar">${p.initials}</span><span class="project-name"><strong>${p.name}</strong><small>${p.pmKey} · ${status(p.status)}</small></span></button>
+          <div class="fact-cell owner-column"><strong>${p.owner}</strong><small>${p.ownerConflict || 'inventory owner'}</small></div>
+          <div class="fact-cell"><strong>${p.work}</strong><small>PM</small></div>
+          <div class="fact-cell"><strong>${deliveryCopy}</strong><small>${status(deliveryStatus)}</small></div>
+          <div class="fact-cell"><strong>${p.git}</strong><small>本机观测</small></div>
+          ${evidenceButton('project:' + p.id)}
+        </div>`;
+      }
+
+      function renderProject() {
+        const p = project();
+        const deliverySummary = state.scenario === 'degraded' && p.id === 'gateway' ? 'Build 未知 · 其余可用' : p.summary.delivery;
+        const ownerConflict = p.ownerConflict || (state.scenario === 'integrity' && p.id === 'atlas' ? 'PM owner 为 atlas-release' : '');
+        root.innerHTML = `
+          <div class="breadcrumb"><button type="button" data-go="overview">全局状态</button>${icon('arrow')}<span>${p.name}</span></div>
+          <div class="page-head">
+            <div><p class="eyebrow">项目现场 · ${p.pmKey}</p><h1>${p.name}</h1><p class="page-lead">任务、Build、Test、Publish 与 Git 共用同一项目上下文。</p></div>
+            <div class="head-actions">${status(p.status)}${evidenceButton('project:' + p.id, '项目证据')}</div>
+          </div>
+          ${scenarioAlert()}
+          <section class="project-summary" aria-label="项目摘要">
+            <div class="summary-cell"><small>Owner</small><strong>${p.owner}</strong>${ownerConflict ? `<div class="owner-conflict">冲突 · ${ownerConflict}</div>` : ''}</div>
+            <div class="summary-cell"><small>工作项</small><strong>${p.summary.work}</strong></div>
+            <div class="summary-cell"><small>交付</small><strong>${deliverySummary}</strong></div>
+            <div class="summary-cell"><small>Git</small><strong>${p.summary.git}</strong></div>
+          </section>
+          <div class="type-tabs" role="tablist" aria-label="项目事实类型">${typeTabs()}</div>
+          <div class="records-layout">
+            <section class="panel" aria-labelledby="records-title"><div class="panel-head"><div><h2 id="records-title">${typeLabels[state.type]}</h2><p class="panel-subtitle">点击条目进入统一明细框架</p></div><span class="quality">${records().length} 条示例</span></div><div class="record-list">${records().map(recordRow).join('')}</div></section>
+            <aside class="panel context-panel" aria-label="项目上下文"><h3>上下文</h3>${contextFacts(p)}</aside>
+          </div>`;
+      }
+
+      function typeTabs() {
+        return Object.entries(typeLabels).map(([key, label]) => `<button class="type-tab" type="button" role="tab" data-type="${key}" aria-selected="${state.type === key}">${label}</button>`).join('');
+      }
+
+      function recordRow(item) {
+        const adjusted = state.scenario === 'degraded' && state.projectId === 'gateway' && state.type === 'build'
+          ? { ...item, state: '未知', secondary: '来源不可用', quality: 'unknown' } : item;
+        return `<button class="record-row" type="button" data-record="${adjusted.id}"><span class="record-title"><strong>${adjusted.title}</strong><small>${adjusted.id}</small></span><span>${status(adjusted.quality === 'unknown' ? 'unknown' : recordStatus(adjusted.state))}</span><span class="record-value record-secondary">${adjusted.state} · ${adjusted.secondary}</span><span class="record-arrow">${icon('arrow')}</span></button>`;
+      }
+
+      function recordStatus(value) {
+        if (/失败|未知/.test(value)) return value.includes('未知') ? 'unknown' : 'partial';
+        if (/进行中|126/.test(value)) return 'partial';
+        return 'available';
+      }
+
+      function contextFacts(p) {
+        const explicitBlocker = p.blocker
+          ? `<div class="context-note"><strong>显式 blocker</strong><br>${p.blocker}<br><span class="quality">team · self_report · ${p.blockerFrom}</span></div>`
+          : `<div class="context-note">当前没有显式 team blocker。来源不可用或测试失败不会被自动改名为 blocker。</div>`;
+        return `<div class="context-fact"><span>项目 ID</span><strong>${p.id}</strong></div><div class="context-fact"><span>PM key</span><strong>${p.pmKey}</strong></div><div class="context-fact"><span>最近观测</span><strong>${p.updated}</strong></div><div class="context-fact"><span>报告范围</span><strong>project</strong></div>${explicitBlocker}`;
+      }
+
+      function renderDetail() {
+        const p = project();
+        const item = currentRecord();
+        const isDegraded = state.scenario === 'degraded' && p.id === 'gateway' && state.type === 'build';
+        const shown = isDegraded ? { ...item, state: '未知', secondary: '来源不可用', quality: 'unknown', description: 'Build 来源不可达，因此最新构建保持未知；这不等于构建失败，也不是显式 blocker。', evidence: 'build:gateway:offline' } : item;
+        root.innerHTML = `
+          <div class="breadcrumb"><button type="button" data-go="overview">全局状态</button>${icon('arrow')}<button type="button" data-go="project">${p.name}</button>${icon('arrow')}<span>${typeLabels[state.type]} 明细</span></div>
+          <div class="page-head"><div><p class="eyebrow">统一类型明细</p><h1>${typeLabels[state.type]} · ${shown.id}</h1><p class="page-lead">在同一导航和信息层级中切换事实类型；返回项目时保留当前类型与选择。</p></div><button class="back-button" type="button" data-go="project">${icon('back')}返回项目</button></div>
+          ${scenarioAlert()}
+          <div class="type-tabs" role="tablist" aria-label="切换明细类型">${typeTabs()}</div>
+          <div class="detail-shell">
+            <article class="panel detail-main">
+              <div class="detail-title"><div><h2>${shown.title}</h2><div class="detail-id">${shown.id}</div></div>${status(shown.quality === 'unknown' ? 'unknown' : recordStatus(shown.state))}</div>
+              <dl class="detail-grid">
+                <div class="detail-fact"><dt>状态</dt><dd>${shown.state}</dd></div>
+                <div class="detail-fact"><dt>补充</dt><dd>${shown.secondary}</dd></div>
+                <div class="detail-fact"><dt>负责人 / worker</dt><dd>${shown.owner}</dd></div>
+                <div class="detail-fact"><dt>最近更新</dt><dd>${shown.updated}</dd></div>
+                <div class="detail-fact"><dt>来源</dt><dd>${shown.source}</dd></div>
+                <div class="detail-fact"><dt>质量</dt><dd>${shown.quality}</dd></div>
+                <div class="detail-fact"><dt>Evidence ref</dt><dd><code>${shown.evidence}</code></dd></div>
+                <div class="detail-fact"><dt>项目</dt><dd>${p.name}</dd></div>
+              </dl>
+              <section class="detail-section"><h3>事实说明</h3><p>${shown.description}</p></section>
+              <section class="detail-section"><h3>关联路径</h3><div class="trace"><div class="trace-step"><div><strong>${shown.source}</strong><br>owner 返回结构化事实</div></div><div class="trace-step"><div><strong>Gateway</strong><br>保留质量、未知与关联状态</div></div><div class="trace-step"><div><strong>Polyforge 控制平台</strong><br>以只读明细呈现，不生成额外结论</div></div></div></section>
+            </article>
+            <aside class="panel context-panel"><h3>证据摘要</h3><div class="context-fact"><span>Observed</span><strong>2026-11-11 11:24</strong></div><div class="context-fact"><span>Source updated</span><strong>${shown.updated}</strong></div><div class="context-fact"><span>Quality</span><strong>${shown.quality}</strong></div><div class="context-fact"><span>Truncated</span><strong>${state.scenario === 'integrity' && state.type === 'test' ? 'true' : 'false'}</strong></div><div style="margin-top:14px">${evidenceButton(shown.evidence, '打开完整证据')}</div><div class="context-note">没有重跑、发布、下载、写回或日志正文操作；本页只对应现有 overview 查看事实。</div></aside>
+          </div>`;
+      }
+
+      function render() {
+        if (state.view === 'overview') renderOverview();
+        else if (state.view === 'project') renderProject();
+        else renderDetail();
+        document.querySelectorAll('[data-nav]').forEach(button => {
+          const current = button.dataset.nav === state.view;
+          button.toggleAttribute('aria-current', current);
+          if (current) button.setAttribute('aria-current', 'page');
+        });
+      }
+
+      function go(view, focus = true) {
+        state.view = view;
+        render();
+        if (focus) {
+          main.focus({ preventScroll: true });
+          window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }
+      }
+
+      function evidenceData(key) {
+        const record = Object.values(projects).flatMap(p => Object.values(p.records).flat()).find(item => item.evidence === key);
+        const common = { observed: '2026-11-11 11:24:08 +08:00', updated: record?.updated || '2026-11-11 11:18:00 +08:00', quality: record?.quality || 'verified', truncated: 'false', stale: state.scenario === 'integrity' && key === 'source:publish' ? 'true' : 'false' };
+        if (key === 'team:atlas:blocker') return { title: 'Atlas 显式 blocker', source: 'team', category: 'team:self_report', entity: 'agent-ops / qa-cert', ...common, quality: 'self_report', note: 'blocker 来自 team 明确自报；不是从失败、不可用或任务状态推断。' };
+        if (key === 'team:gateway') return { title: 'Gateway Team 来源', source: 'team', category: 'source health', entity: 'gateway', ...common, quality: 'unknown', note: 'Team 来源不可用，agents 与 blockers 均保持未知。' };
+        if (key === 'build:gateway:offline') return { title: 'Gateway Build 来源', source: 'build', category: 'source health', entity: 'gateway', ...common, quality: 'unknown', note: '来源不可用只表示无法读取当前事实，不表示最后一次构建失败。' };
+        if (key === 'test:atlas:truncated') return { title: 'Atlas Test 返回', source: 'test', category: 'delivery:test', entity: 'test-91', ...common, quality: 'verified', truncated: 'true', note: '返回已截断，因此总量与后续记录不可视为完整。' };
+        if (key.startsWith('source:')) return { title: key.slice(7).toUpperCase() + ' 来源', source: key.slice(7), category: 'source health', entity: 'portfolio', ...common, note: '来源状态在每次读取中观测；主视图只展示影响判断所需的摘要。' };
+        if (key.startsWith('project:')) { const p = projects[key.slice(8)]; return { title: p.name, source: 'overview', category: 'project projection', entity: p.id, ...common, note: '项目身份来自 inventory 与 PM；Git 由本机只读观测，交付由 owner MCP 返回。' }; }
+        if (key === 'portfolio') return { title: '组合报告', source: 'overview', category: 'portfolio projection', entity: 'portfolio', ...common, note: '组合层保留各来源质量、unknown、conflict、stale 与 truncated，不补造正常态。' };
+        return { title: record?.title || '事实证据', source: record?.source || 'overview', category: 'entity fact', entity: record?.id || key, ...common, note: record?.description || '示例证据，用于验证信息层级与抽屉交互。' };
+      }
+
+      function openDrawer(key, trigger) {
+        const data = evidenceData(key);
+        state.drawer = key;
+        state.drawerReturn = trigger;
+        drawerTitle.textContent = data.title;
+        drawerBody.innerHTML = `<div class="drawer-summary"><strong>${data.note}</strong><span>交互原型 · 示例数据，不代表真实在线状态</span></div><dl class="evidence-list"><div class="evidence-item"><dt>Source</dt><dd>${data.source}</dd></div><div class="evidence-item"><dt>Category</dt><dd>${data.category}</dd></div><div class="evidence-item"><dt>Entity</dt><dd><code>${data.entity}</code></dd></div><div class="evidence-item"><dt>Quality</dt><dd>${data.quality}</dd></div><div class="evidence-item"><dt>Observed at</dt><dd>${data.observed}</dd></div><div class="evidence-item"><dt>Source updated at</dt><dd>${data.updated}</dd></div><div class="evidence-item"><dt>Stale</dt><dd>${data.stale}</dd></div><div class="evidence-item"><dt>Truncated</dt><dd>${data.truncated}</dd></div><div class="evidence-item"><dt>Evidence ref</dt><dd><code>${key}</code></dd></div></dl><p class="drawer-note">主视图保持项目决策密度；协议细节、quality 与时间信息集中在这里。颜色同时配有文字标签，状态不只依赖色彩。</p>`;
+        drawer.classList.add('open');
+        scrim.classList.add('open');
+        drawer.setAttribute('aria-hidden', 'false');
+        document.getElementById('drawer-close').focus();
+      }
+
+      function closeDrawer() {
+        if (!state.drawer) return;
+        drawer.classList.remove('open');
+        scrim.classList.remove('open');
+        drawer.setAttribute('aria-hidden', 'true');
+        state.drawer = null;
+        const target = state.drawerReturn;
+        state.drawerReturn = null;
+        if (target?.isConnected) target.focus();
+      }
+
+      function showToast(message) {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.add('show');
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      document.addEventListener('click', event => {
+        const evidence = event.target.closest('[data-evidence]');
+        if (evidence) { openDrawer(evidence.dataset.evidence, evidence); return; }
+        const projectButton = event.target.closest('[data-project]');
+        if (projectButton) { state.projectId = projectButton.dataset.project; state.type = 'tasks'; go('project'); return; }
+        const record = event.target.closest('[data-record]');
+        if (record) { state.selected[state.type] = record.dataset.record; go('detail'); return; }
+        const type = event.target.closest('[data-type]');
+        if (type) { state.type = type.dataset.type; state.selected[state.type] ||= records()[0]?.id; render(); main.focus({ preventScroll: true }); return; }
+        const goButton = event.target.closest('[data-go]');
+        if (goButton) { go(goButton.dataset.go); return; }
+        const nav = event.target.closest('[data-nav]');
+        if (nav) {
+          if (nav.dataset.nav === 'project') go('project');
+          else if (nav.dataset.nav === 'detail') go('detail');
+          else go('overview');
+        }
+      });
+
+      scenarioSelect.addEventListener('change', () => {
+        state.scenario = scenarioSelect.value;
+        render();
+        showToast('已切换为“' + scenarioSelect.options[scenarioSelect.selectedIndex].text + '”示例');
+      });
+
+      themeButton.addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = state.theme;
+        themeButton.innerHTML = icon(state.theme === 'light' ? 'moon' : 'sun');
+        themeButton.setAttribute('aria-label', state.theme === 'light' ? '切换到深色主题' : '切换到浅色主题');
+      });
+
+      document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+      scrim.addEventListener('click', closeDrawer);
+      drawer.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); return; }
+        if (event.key === 'Tab') {
+          const focusable = [...drawer.querySelectorAll('button:not(:disabled)')];
+          if (!focusable.length) return;
+          const index = focusable.indexOf(document.activeElement);
+          if (event.shiftKey && index <= 0) { event.preventDefault(); focusable.at(-1).focus(); }
+          else if (!event.shiftKey && index === focusable.length - 1) { event.preventDefault(); focusable[0].focus(); }
+        }
+      });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

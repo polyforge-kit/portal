@@ -4,6 +4,8 @@ Polyforge Gateway is a loopback-only, read-only status surface. One deterministi
 
 It does not store dynamic facts, poll in the background, call a model, write to PM, trigger delivery pipelines, or infer blockers from task state.
 
+Interactive control-platform prototype: [`docs/design/ui/prototype.html`](docs/design/ui/prototype.html) (offline sample data; not the production UI).
+
 ## Run
 
 Go 1.27.3 is required.
