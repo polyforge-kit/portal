@@ -433,7 +433,7 @@
       overflow-x: auto;
     }
     .type-tab { min-height: 34px; border-color: transparent; background: transparent; white-space: nowrap; }
-    .type-tab[aria-selected="true"] { color: var(--accent-ink); background: var(--accent-soft); font-weight: 650; }
+    .type-tab[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); font-weight: 650; }
 
     .records-layout {
       display: grid;
@@ -659,7 +659,7 @@
   </div>
 
   <div class="drawer-scrim" id="drawer-scrim"></div>
-  <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" inert>
     <div class="drawer-head"><div><p class="eyebrow">来源与证据</p><h2 id="drawer-title">事实依据</h2></div><button class="icon-button" id="drawer-close" type="button" aria-label="关闭证据抽屉"><svg aria-hidden="true"><use href="#i-close"></use></svg></button></div>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
@@ -837,7 +837,7 @@
             <div class="summary-cell"><small>交付</small><strong>${deliverySummary}</strong></div>
             <div class="summary-cell"><small>Git</small><strong>${p.summary.git}</strong></div>
           </section>
-          <div class="type-tabs" role="tablist" aria-label="项目事实类型">${typeTabs()}</div>
+          <div class="type-tabs" role="group" aria-label="项目事实类型">${typeTabs()}</div>
           <div class="records-layout">
             <section class="panel" aria-labelledby="records-title"><div class="panel-head"><div><h2 id="records-title">${typeLabels[state.type]}</h2><p class="panel-subtitle">点击条目进入统一明细框架</p></div><span class="quality">${records().length} 条示例</span></div><div class="record-list">${records().map(recordRow).join('')}</div></section>
             <aside class="panel context-panel" aria-label="项目上下文"><h3>上下文</h3>${contextFacts(p)}</aside>
@@ -845,7 +845,7 @@
       }
 
       function typeTabs() {
-        return Object.entries(typeLabels).map(([key, label]) => `<button class="type-tab" type="button" role="tab" data-type="${key}" aria-selected="${state.type === key}">${label}</button>`).join('');
+        return Object.entries(typeLabels).map(([key, label]) => `<button class="type-tab" type="button" data-type="${key}" aria-pressed="${state.type === key}">${label}</button>`).join('');
       }
 
       function recordRow(item) {
@@ -876,7 +876,7 @@
           <div class="breadcrumb"><button type="button" data-go="overview">全局状态</button>${icon('arrow')}<button type="button" data-go="project">${p.name}</button>${icon('arrow')}<span>${typeLabels[state.type]} 明细</span></div>
           <div class="page-head"><div><p class="eyebrow">统一类型明细</p><h1>${typeLabels[state.type]} · ${shown.id}</h1><p class="page-lead">在同一导航和信息层级中切换事实类型；返回项目时保留当前类型与选择。</p></div><button class="back-button" type="button" data-go="project">${icon('back')}返回项目</button></div>
           ${scenarioAlert()}
-          <div class="type-tabs" role="tablist" aria-label="切换明细类型">${typeTabs()}</div>
+          <div class="type-tabs" role="group" aria-label="切换明细类型">${typeTabs()}</div>
           <div class="detail-shell">
             <article class="panel detail-main">
               <div class="detail-title"><div><h2>${shown.title}</h2><div class="detail-id">${shown.id}</div></div>${status(shown.quality === 'unknown' ? 'unknown' : recordStatus(shown.state))}</div>
@@ -936,6 +936,7 @@
         state.drawerReturn = trigger;
         drawerTitle.textContent = data.title;
         drawerBody.innerHTML = `<div class="drawer-summary"><strong>${data.note}</strong><span>交互原型 · 示例数据，不代表真实在线状态</span></div><dl class="evidence-list"><div class="evidence-item"><dt>Source</dt><dd>${data.source}</dd></div><div class="evidence-item"><dt>Category</dt><dd>${data.category}</dd></div><div class="evidence-item"><dt>Entity</dt><dd><code>${data.entity}</code></dd></div><div class="evidence-item"><dt>Quality</dt><dd>${data.quality}</dd></div><div class="evidence-item"><dt>Observed at</dt><dd>${data.observed}</dd></div><div class="evidence-item"><dt>Source updated at</dt><dd>${data.updated}</dd></div><div class="evidence-item"><dt>Stale</dt><dd>${data.stale}</dd></div><div class="evidence-item"><dt>Truncated</dt><dd>${data.truncated}</dd></div><div class="evidence-item"><dt>Evidence ref</dt><dd><code>${key}</code></dd></div></dl><p class="drawer-note">主视图保持项目决策密度；协议细节、quality 与时间信息集中在这里。颜色同时配有文字标签，状态不只依赖色彩。</p>`;
+        drawer.inert = false;
         drawer.classList.add('open');
         scrim.classList.add('open');
         drawer.setAttribute('aria-hidden', 'false');
@@ -947,6 +948,7 @@
         drawer.classList.remove('open');
         scrim.classList.remove('open');
         drawer.setAttribute('aria-hidden', 'true');
+        drawer.inert = true;
         state.drawer = null;
         const target = state.drawerReturn;
         state.drawerReturn = null;
