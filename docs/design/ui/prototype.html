@@ -1,11 +1,7 @@
-<!doctype html>
-<html lang="zh-CN" data-theme="light">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Polyforge 控制平台交互原型</title>
+<div id="polyforge-control-prototype" lang="zh-CN" data-theme="light">
   <style>
-    :root {
+    @scope (#polyforge-control-prototype) {
+    :scope {
       color-scheme: light;
       --bg: #edf0ed;
       --surface: #f8f9f6;
@@ -34,7 +30,7 @@
       --focus: #087e8b;
     }
 
-    html[data-theme="dark"] {
+    :scope[data-theme="dark"] {
       color-scheme: dark;
       --bg: #121714;
       --surface: #181e1a;
@@ -60,38 +56,40 @@
       --focus: #61c9d2;
     }
 
-    * { box-sizing: border-box; }
-    html { background: var(--bg); }
-    body {
-      margin: 0;
+    :scope, :scope * { box-sizing: border-box; }
+    :scope {
+      position: relative;
+      display: block;
       min-width: 320px;
       color: var(--ink);
-      background:
-        radial-gradient(circle at 84% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 31rem),
-        linear-gradient(90deg, color-mix(in srgb, var(--line) 22%, transparent) 1px, transparent 1px),
-        linear-gradient(color-mix(in srgb, var(--line) 16%, transparent) 1px, transparent 1px),
-        var(--bg);
-      background-size: auto, 28px 28px, 28px 28px, auto;
+      background: transparent;
+      overflow: clip;
       font-family: "IBM Plex Sans", "Aptos", "Noto Sans SC", "PingFang SC", sans-serif;
       font-size: 14px;
       line-height: 1.5;
     }
 
     button, select { font: inherit; color: inherit; }
-    button { cursor: pointer; }
     button:focus-visible, select:focus-visible, a:focus-visible {
       outline: 3px solid color-mix(in srgb, var(--focus) 72%, transparent);
       outline-offset: 3px;
     }
-    button:disabled { cursor: not-allowed; opacity: .48; }
+    button:disabled { opacity: .48; }
     [hidden] { display: none !important; }
     svg { width: 18px; height: 18px; flex: 0 0 auto; }
 
     .app-shell {
-      min-height: 100vh;
+      position: relative;
       display: grid;
       grid-template-columns: 224px minmax(0, 1fr);
       grid-template-rows: 64px minmax(0, 1fr);
+      background:
+        radial-gradient(circle at 84% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 31rem),
+        linear-gradient(90deg, color-mix(in srgb, var(--line) 22%, transparent) 1px, transparent 1px),
+        linear-gradient(color-mix(in srgb, var(--line) 16%, transparent) 1px, transparent 1px),
+        var(--bg);
+      background-size: auto, 28px 28px, 28px 28px, auto;
+      overflow: hidden;
     }
 
     .topbar {
@@ -126,7 +124,7 @@
       background: var(--accent-ink);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
     }
-    html[data-theme="dark"] .brand-mark { color: #0e2528; background: var(--accent); }
+    :scope[data-theme="dark"] .brand-mark { color: #0e2528; background: var(--accent); }
     .prototype-flag {
       display: inline-flex;
       align-items: center;
@@ -261,7 +259,7 @@
     }
     .quiet-button:hover, .back-button:hover, .evidence-button:hover { background: var(--surface-muted); }
     .primary-button { color: #f4ffff; border-color: transparent; background: var(--accent-ink); }
-    html[data-theme="dark"] .primary-button { color: #102326; background: var(--accent); }
+    :scope[data-theme="dark"] .primary-button { color: #102326; background: var(--accent); }
     .back-button { padding-left: 9px; color: var(--ink-muted); }
     .evidence-button { min-height: 32px; padding: 5px 8px; color: var(--accent-ink); font-size: 12px; }
 
@@ -489,7 +487,7 @@
     .trace-step strong { color: var(--ink); }
 
     .drawer-scrim {
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 40;
       background: rgba(8, 14, 10, .28);
@@ -499,12 +497,12 @@
     }
     .drawer-scrim.open { opacity: 1; pointer-events: auto; }
     .evidence-drawer {
-      position: fixed;
+      position: absolute;
       top: 0;
+      bottom: 0;
       right: 0;
       z-index: 50;
       width: min(430px, 100%);
-      height: 100vh;
       display: flex;
       flex-direction: column;
       background: var(--surface-raised);
@@ -528,7 +526,7 @@
     .drawer-note { margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 11px; }
 
     .toast {
-      position: fixed;
+      position: absolute;
       left: 50%;
       bottom: 22px;
       z-index: 70;
@@ -610,27 +608,12 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     }
+    }
   </style>
-</head>
-<body>
-  <svg class="sr-only" aria-hidden="true">
-    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
-    <symbol id="i-project" viewBox="0 0 24 24"><path d="M4 6.5h6l2-2h8v15H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 9h16" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
-    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.3 8.3 0 0 1 8.8 4 8.3 8.3 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-    <symbol id="i-evidence" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 3v5h5M8 12h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v5M12 17.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-  </svg>
-
   <div class="app-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">P</span><span>Polyforge</span></div>
-      <div class="prototype-flag"><svg aria-hidden="true"><use href="#i-info"></use></svg>交互原型 · 示例数据</div>
+      <div class="prototype-flag"><i data-lucide="info" aria-hidden="true"></i>交互原型 · 示例数据</div>
       <div class="topbar-spacer"></div>
       <div class="scenario-control">
         <label for="scenario-select">对齐场景</label>
@@ -640,34 +623,36 @@
           <option value="integrity">数据不完整</option>
         </select>
       </div>
-      <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题"><svg aria-hidden="true"><use href="#i-moon"></use></svg></button>
+      <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题"><i data-lucide="moon" aria-hidden="true"></i></button>
     </header>
 
     <aside class="sidebar" aria-label="统一导航">
       <div class="nav-kicker">控制台</div>
       <nav class="nav-list">
-        <button class="nav-button" type="button" data-nav="overview" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"></use></svg><span class="nav-label">全局状态</span><span class="nav-count">3</span></button>
-        <button class="nav-button" type="button" data-nav="project"><svg aria-hidden="true"><use href="#i-project"></use></svg><span class="nav-label">项目现场</span></button>
-        <button class="nav-button" type="button" data-nav="detail"><svg aria-hidden="true"><use href="#i-list"></use></svg><span class="nav-label">当前明细</span></button>
+        <button class="nav-button" type="button" data-nav="overview" aria-current="page"><i data-lucide="layout-grid" aria-hidden="true"></i><span class="nav-label">全局状态</span><span class="nav-count">3</span></button>
+        <button class="nav-button" type="button" data-nav="project"><i data-lucide="folder-kanban" aria-hidden="true"></i><span class="nav-label">项目现场</span></button>
+        <button class="nav-button" type="button" data-nav="detail"><i data-lucide="list" aria-hidden="true"></i><span class="nav-label">当前明细</span></button>
       </nav>
       <div class="sidebar-note"><strong>只读状态面</strong>当前原型只呈现 <code>polyforge.overview.v1</code> 已有查看能力，不包含触发、重跑、发布或写回。</div>
     </aside>
 
-    <main class="main" id="main-content" tabindex="-1">
+    <main class="main" id="main-content">
       <div class="content" id="view-root"></div>
     </main>
   </div>
 
   <div class="drawer-scrim" id="drawer-scrim"></div>
   <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" inert>
-    <div class="drawer-head"><div><p class="eyebrow">来源与证据</p><h2 id="drawer-title">事实依据</h2></div><button class="icon-button" id="drawer-close" type="button" aria-label="关闭证据抽屉"><svg aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+    <div class="drawer-head"><div><p class="eyebrow">来源与证据</p><h2 id="drawer-title">事实依据</h2></div><button class="icon-button" id="drawer-close" type="button" aria-label="关闭证据抽屉"><i data-lucide="x" aria-hidden="true"></i></button></div>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
     (() => {
-      const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+      const prototypeRoot = document.getElementById('polyforge-control-prototype');
+      const iconNames = { grid: 'layout-grid', project: 'folder-kanban', list: 'list', moon: 'moon', sun: 'sun', evidence: 'file-search', arrow: 'chevron-right', back: 'chevron-left', alert: 'triangle-alert', close: 'x', info: 'info' };
+      const icon = name => `<i data-lucide="${iconNames[name] || name}" aria-hidden="true"></i>`;
       const typeLabels = { tasks: '任务', build: 'Build', test: 'Test', publish: 'Publish', git: 'Git' };
       const statusLabels = { available: '可用', partial: '部分可用', unavailable: '不可用', unknown: '未知', stale: '已过时' };
       const projects = {
@@ -728,15 +713,15 @@
         scenario: 'standard', theme: 'light', drawer: null, drawerReturn: null
       };
 
-      const root = document.getElementById('view-root');
-      const main = document.getElementById('main-content');
-      const drawer = document.getElementById('evidence-drawer');
-      const scrim = document.getElementById('drawer-scrim');
-      const drawerBody = document.getElementById('drawer-body');
-      const drawerTitle = document.getElementById('drawer-title');
-      const themeButton = document.getElementById('theme-toggle');
-      const scenarioSelect = document.getElementById('scenario-select');
-      const toast = document.getElementById('toast');
+      const root = prototypeRoot.querySelector('#view-root');
+      const drawer = prototypeRoot.querySelector('#evidence-drawer');
+      const scrim = prototypeRoot.querySelector('#drawer-scrim');
+      const drawerBody = prototypeRoot.querySelector('#drawer-body');
+      const drawerTitle = prototypeRoot.querySelector('#drawer-title');
+      const drawerClose = prototypeRoot.querySelector('#drawer-close');
+      const themeButton = prototypeRoot.querySelector('#theme-toggle');
+      const scenarioSelect = prototypeRoot.querySelector('#scenario-select');
+      const toast = prototypeRoot.querySelector('#toast');
       let toastTimer;
 
       const project = () => projects[state.projectId];
@@ -901,20 +886,17 @@
         if (state.view === 'overview') renderOverview();
         else if (state.view === 'project') renderProject();
         else renderDetail();
-        document.querySelectorAll('[data-nav]').forEach(button => {
+        prototypeRoot.querySelectorAll('[data-nav]').forEach(button => {
           const current = button.dataset.nav === state.view;
           button.toggleAttribute('aria-current', current);
           if (current) button.setAttribute('aria-current', 'page');
         });
+        globalThis.lucide?.createIcons({ attrs: { width: 18, height: 18 } });
       }
 
-      function go(view, focus = true) {
+      function go(view) {
         state.view = view;
         render();
-        if (focus) {
-          main.focus({ preventScroll: true });
-          window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        }
       }
 
       function evidenceData(key) {
@@ -940,7 +922,7 @@
         drawer.classList.add('open');
         scrim.classList.add('open');
         drawer.setAttribute('aria-hidden', 'false');
-        document.getElementById('drawer-close').focus();
+        drawerClose.focus();
       }
 
       function closeDrawer() {
@@ -962,7 +944,7 @@
         toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
       }
 
-      document.addEventListener('click', event => {
+      prototypeRoot.addEventListener('click', event => {
         const evidence = event.target.closest('[data-evidence]');
         if (evidence) { openDrawer(evidence.dataset.evidence, evidence); return; }
         const projectButton = event.target.closest('[data-project]');
@@ -970,7 +952,7 @@
         const record = event.target.closest('[data-record]');
         if (record) { state.selected[state.type] = record.dataset.record; go('detail'); return; }
         const type = event.target.closest('[data-type]');
-        if (type) { state.type = type.dataset.type; state.selected[state.type] ||= records()[0]?.id; render(); main.focus({ preventScroll: true }); return; }
+        if (type) { state.type = type.dataset.type; state.selected[state.type] ||= records()[0]?.id; render(); return; }
         const goButton = event.target.closest('[data-go]');
         if (goButton) { go(goButton.dataset.go); return; }
         const nav = event.target.closest('[data-nav]');
@@ -989,27 +971,27 @@
 
       themeButton.addEventListener('click', () => {
         state.theme = state.theme === 'light' ? 'dark' : 'light';
-        document.documentElement.dataset.theme = state.theme;
+        prototypeRoot.dataset.theme = state.theme;
         themeButton.innerHTML = icon(state.theme === 'light' ? 'moon' : 'sun');
         themeButton.setAttribute('aria-label', state.theme === 'light' ? '切换到深色主题' : '切换到浅色主题');
+        globalThis.lucide?.createIcons({ attrs: { width: 18, height: 18 } });
       });
 
-      document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+      drawerClose.addEventListener('click', closeDrawer);
       scrim.addEventListener('click', closeDrawer);
       drawer.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); return; }
         if (event.key === 'Tab') {
           const focusable = [...drawer.querySelectorAll('button:not(:disabled)')];
           if (!focusable.length) return;
-          const index = focusable.indexOf(document.activeElement);
+          const index = focusable.indexOf(prototypeRoot.ownerDocument.activeElement);
           if (event.shiftKey && index <= 0) { event.preventDefault(); focusable.at(-1).focus(); }
           else if (!event.shiftKey && index === focusable.length - 1) { event.preventDefault(); focusable[0].focus(); }
         }
       });
-      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
+      prototypeRoot.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
 
       render();
     })();
   </script>
-</body>
-</html>
+</div>
