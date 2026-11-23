@@ -1,997 +1,166 @@
-<div id="polyforge-control-prototype" lang="zh-CN" data-theme="light">
-  <style>
-    @scope (#polyforge-control-prototype) {
-    :scope {
-      color-scheme: light;
-      --bg: #edf0ed;
-      --surface: #f8f9f6;
-      --surface-raised: #ffffff;
-      --surface-muted: #e8ece8;
-      --surface-strong: #dbe2dc;
-      --ink: #17201b;
-      --ink-muted: #5d6a62;
-      --line: #cdd5cf;
-      --line-strong: #aebbb2;
-      --accent: #087e8b;
-      --accent-soft: #d8edef;
-      --accent-ink: #075b64;
-      --good: #18734d;
-      --good-soft: #dcefe5;
-      --warning: #9a5b12;
-      --warning-soft: #f5e7cf;
-      --danger: #a43e42;
-      --danger-soft: #f6dddd;
-      --unknown: #626b78;
-      --unknown-soft: #e4e7eb;
-      --shadow: 0 18px 45px rgba(26, 44, 33, .10);
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
-      --focus: #087e8b;
-    }
-
-    :scope[data-theme="dark"] {
-      color-scheme: dark;
-      --bg: #121714;
-      --surface: #181e1a;
-      --surface-raised: #202722;
-      --surface-muted: #29312b;
-      --surface-strong: #343e36;
-      --ink: #edf3ee;
-      --ink-muted: #aab7ad;
-      --line: #38443b;
-      --line-strong: #536156;
-      --accent: #61c9d2;
-      --accent-soft: #173f43;
-      --accent-ink: #a2e4e9;
-      --good: #78d4a7;
-      --good-soft: #1d3b2d;
-      --warning: #edb765;
-      --warning-soft: #49371d;
-      --danger: #f0999d;
-      --danger-soft: #4b292b;
-      --unknown: #bac2ce;
-      --unknown-soft: #343b45;
-      --shadow: 0 22px 55px rgba(0, 0, 0, .32);
-      --focus: #61c9d2;
-    }
-
-    :scope, :scope * { box-sizing: border-box; }
-    :scope {
-      position: relative;
-      display: block;
-      min-width: 320px;
-      color: var(--ink);
-      background: transparent;
-      overflow: clip;
-      font-family: "IBM Plex Sans", "Aptos", "Noto Sans SC", "PingFang SC", sans-serif;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    button, select { font: inherit; color: inherit; }
-    button:focus-visible, select:focus-visible, a:focus-visible {
-      outline: 3px solid color-mix(in srgb, var(--focus) 72%, transparent);
-      outline-offset: 3px;
-    }
-    button:disabled { opacity: .48; }
-    [hidden] { display: none !important; }
-    svg { width: 18px; height: 18px; flex: 0 0 auto; }
-
-    .app-shell {
-      position: relative;
-      display: grid;
-      grid-template-columns: 224px minmax(0, 1fr);
-      grid-template-rows: 64px minmax(0, 1fr);
-      background:
-        radial-gradient(circle at 84% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 31rem),
-        linear-gradient(90deg, color-mix(in srgb, var(--line) 22%, transparent) 1px, transparent 1px),
-        linear-gradient(color-mix(in srgb, var(--line) 16%, transparent) 1px, transparent 1px),
-        var(--bg);
-      background-size: auto, 28px 28px, 28px 28px, auto;
-      overflow: hidden;
-    }
-
-    .topbar {
-      grid-column: 1 / -1;
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      padding: 0 22px;
-      background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
-      border-bottom: 1px solid var(--line);
-      backdrop-filter: blur(14px);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 650;
-      letter-spacing: -.02em;
-      white-space: nowrap;
-    }
-    .brand-mark {
-      width: 30px;
-      height: 30px;
-      display: grid;
-      place-items: center;
-      border-radius: 9px;
-      color: #f5ffff;
-      background: var(--accent-ink);
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
-    }
-    :scope[data-theme="dark"] .brand-mark { color: #0e2528; background: var(--accent); }
-    .prototype-flag {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      color: var(--warning);
-      background: var(--warning-soft);
-      border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
-      border-radius: 999px;
-      padding: 5px 9px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .topbar-spacer { flex: 1; }
-    .scenario-control { display: flex; align-items: center; gap: 8px; }
-    .scenario-control label { color: var(--ink-muted); font-size: 12px; }
-    .scenario-control select {
-      min-height: 36px;
-      max-width: 172px;
-      padding: 6px 32px 6px 10px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-sm);
-      background: var(--surface-raised);
-    }
-    .icon-button {
-      width: 38px;
-      height: 38px;
-      display: inline-grid;
-      place-items: center;
-      padding: 0;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--surface-raised);
-    }
-    .icon-button:hover { background: var(--surface-muted); }
-
-    .sidebar {
-      grid-row: 2;
-      padding: 18px 14px;
-      background: color-mix(in srgb, var(--surface) 95%, transparent);
-      border-right: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-    .nav-kicker {
-      padding: 0 10px;
-      color: var(--ink-muted);
-      font-size: 11px;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-    .nav-list { display: grid; gap: 5px; }
-    .nav-button {
-      width: 100%;
-      min-height: 43px;
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding: 9px 11px;
-      border: 0;
-      border-radius: 10px;
-      color: var(--ink-muted);
-      background: transparent;
-      text-align: left;
-    }
-    .nav-button:hover { color: var(--ink); background: var(--surface-muted); }
-    .nav-button[aria-current="page"] {
-      color: var(--accent-ink);
-      background: var(--accent-soft);
-      font-weight: 600;
-    }
-    .nav-button .nav-count {
-      margin-left: auto;
-      min-width: 23px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      color: var(--ink-muted);
-      background: var(--surface-raised);
-      font-size: 11px;
-      text-align: center;
-    }
-    .sidebar-note {
-      margin-top: auto;
-      padding: 13px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      color: var(--ink-muted);
-      background: var(--surface-raised);
-      font-size: 12px;
-    }
-    .sidebar-note strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 12px; }
-
-    .main {
-      grid-column: 2;
-      grid-row: 2;
-      min-width: 0;
-      padding: 28px clamp(18px, 3vw, 44px) 52px;
-    }
-    .content { max-width: 1320px; margin: 0 auto; }
-    .page-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 24px;
-      margin-bottom: 22px;
-    }
-    .eyebrow {
-      margin: 0 0 5px;
-      color: var(--accent-ink);
-      font-size: 11px;
-      font-weight: 650;
-      letter-spacing: .11em;
-      text-transform: uppercase;
-    }
-    h1, h2, h3, p { margin: 0; }
-    h1 { font-size: clamp(25px, 3vw, 36px); line-height: 1.18; letter-spacing: -.035em; font-weight: 650; }
-    h2 { font-size: 17px; line-height: 1.3; font-weight: 650; }
-    h3 { font-size: 14px; font-weight: 650; }
-    .page-lead { max-width: 720px; margin-top: 7px; color: var(--ink-muted); }
-    .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-    .quiet-button, .primary-button, .back-button, .type-tab, .evidence-button {
-      min-height: 36px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 7px 11px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-sm);
-      background: var(--surface-raised);
-    }
-    .quiet-button:hover, .back-button:hover, .evidence-button:hover { background: var(--surface-muted); }
-    .primary-button { color: #f4ffff; border-color: transparent; background: var(--accent-ink); }
-    :scope[data-theme="dark"] .primary-button { color: #102326; background: var(--accent); }
-    .back-button { padding-left: 9px; color: var(--ink-muted); }
-    .evidence-button { min-height: 32px; padding: 5px 8px; color: var(--accent-ink); font-size: 12px; }
-
-    .scenario-alert {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      margin-bottom: 16px;
-      padding: 12px 14px;
-      color: var(--warning);
-      background: var(--warning-soft);
-      border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
-      border-radius: var(--radius-md);
-    }
-    .scenario-alert strong { display: block; color: var(--ink); }
-
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 22px;
-    }
-    .metric {
-      min-width: 0;
-      padding: 16px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface-raised);
-      box-shadow: 0 4px 18px rgba(20, 40, 27, .035);
-    }
-    .metric-label { color: var(--ink-muted); font-size: 12px; }
-    .metric-value { margin-top: 3px; font-size: 27px; font-weight: 650; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-    .metric-note { margin-top: 3px; color: var(--ink-muted); font-size: 11px; }
-
-    .overview-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.6fr) minmax(290px, .8fr);
-      gap: 18px;
-      align-items: start;
-    }
-    .panel {
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--surface-raised);
-      box-shadow: 0 8px 26px rgba(20, 40, 27, .04);
-      overflow: hidden;
-    }
-    .panel-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 17px 18px;
-      border-bottom: 1px solid var(--line);
-    }
-    .panel-subtitle { margin-top: 3px; color: var(--ink-muted); font-size: 12px; }
-    .attention-list, .project-list, .source-list, .record-list { display: grid; }
-    .attention-row, .source-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 14px;
-      align-items: center;
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--line);
-    }
-    .attention-row:last-child, .source-row:last-child { border-bottom: 0; }
-    .attention-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-    .attention-copy { margin-top: 3px; color: var(--ink-muted); font-size: 12px; }
-    .attention-copy strong { color: var(--ink); font-weight: 600; }
-    .attention-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-
-    .status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-      padding: 4px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 650;
-      white-space: nowrap;
-    }
-    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-    .status.available { color: var(--good); background: var(--good-soft); }
-    .status.partial, .status.stale { color: var(--warning); background: var(--warning-soft); }
-    .status.unavailable { color: var(--danger); background: var(--danger-soft); }
-    .status.unknown { color: var(--unknown); background: var(--unknown-soft); }
-    .status.blocker::before { border-radius: 2px; transform: rotate(45deg); }
-    .quality { color: var(--ink-muted); font-size: 11px; }
-
-    .projects-panel { margin-top: 18px; }
-    .project-row {
-      display: grid;
-      grid-template-columns: minmax(190px, 1.4fr) minmax(120px, .65fr) repeat(3, minmax(105px, .6fr)) auto;
-      gap: 12px;
-      align-items: center;
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--line);
-    }
-    .project-row:last-child { border-bottom: 0; }
-    .project-row.header {
-      padding-top: 10px;
-      padding-bottom: 10px;
-      color: var(--ink-muted);
-      background: var(--surface);
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .project-open {
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 0;
-      border: 0;
-      color: inherit;
-      background: transparent;
-      text-align: left;
-    }
-    .project-open:hover strong { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
-    .project-avatar {
-      width: 34px;
-      height: 34px;
-      display: grid;
-      place-items: center;
-      border-radius: 10px;
-      color: var(--accent-ink);
-      background: var(--accent-soft);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: .04em;
-    }
-    .project-name { min-width: 0; }
-    .project-name strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .project-name small { display: block; color: var(--ink-muted); font-size: 11px; }
-    .fact-cell { min-width: 0; }
-    .fact-cell strong { display: block; font-size: 13px; font-variant-numeric: tabular-nums; }
-    .fact-cell small { display: block; color: var(--ink-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    .breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; color: var(--ink-muted); font-size: 12px; }
-    .breadcrumb button { padding: 0; border: 0; color: var(--accent-ink); background: transparent; }
-    .project-summary {
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(130px, .55fr));
-      gap: 1px;
-      margin-bottom: 18px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      background: var(--line);
-      overflow: hidden;
-    }
-    .summary-cell { padding: 16px; background: var(--surface-raised); }
-    .summary-cell small { display: block; color: var(--ink-muted); font-size: 11px; }
-    .summary-cell strong { display: block; margin-top: 3px; font-size: 15px; }
-    .summary-cell:first-child strong { font-size: 19px; }
-    .owner-conflict { margin-top: 5px; color: var(--warning); font-size: 11px; }
-
-    .type-tabs {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 14px;
-      padding: 4px;
-      width: fit-content;
-      max-width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      background: var(--surface-raised);
-      overflow-x: auto;
-    }
-    .type-tab { min-height: 34px; border-color: transparent; background: transparent; white-space: nowrap; }
-    .type-tab[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); font-weight: 650; }
-
-    .records-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 310px;
-      gap: 18px;
-      align-items: start;
-    }
-    .record-row {
-      width: 100%;
-      display: grid;
-      grid-template-columns: minmax(180px, 1.3fr) minmax(105px, .65fr) minmax(130px, .8fr) auto;
-      gap: 12px;
-      align-items: center;
-      padding: 13px 18px;
-      border: 0;
-      border-bottom: 1px solid var(--line);
-      background: transparent;
-      text-align: left;
-    }
-    .record-row:hover { background: var(--surface); }
-    .record-row:last-child { border-bottom: 0; }
-    .record-title { min-width: 0; }
-    .record-title strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .record-title small { display: block; color: var(--ink-muted); font-size: 11px; }
-    .record-value { color: var(--ink-muted); font-size: 12px; }
-    .record-arrow { color: var(--accent-ink); }
-    .context-panel { padding: 17px; }
-    .context-panel h3 { margin-bottom: 12px; }
-    .context-fact { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12px; }
-    .context-fact span { color: var(--ink-muted); }
-    .context-fact strong { text-align: right; font-weight: 600; }
-    .context-note { margin-top: 13px; padding: 11px; color: var(--ink-muted); background: var(--surface); border-radius: var(--radius-sm); font-size: 11px; }
-
-    .detail-shell { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
-    .detail-main { padding: 20px; }
-    .detail-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-    .detail-id { margin-top: 4px; color: var(--ink-muted); font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; font-size: 12px; }
-    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 22px; margin-top: 8px; }
-    .detail-fact { padding: 13px 0; border-bottom: 1px solid var(--line); }
-    .detail-fact dt { color: var(--ink-muted); font-size: 11px; }
-    .detail-fact dd { margin: 4px 0 0; font-weight: 600; }
-    .detail-fact code { font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; font-size: 12px; word-break: break-all; }
-    .detail-section { margin-top: 20px; }
-    .detail-section h3 { margin-bottom: 9px; }
-    .detail-section p { color: var(--ink-muted); }
-    .trace {
-      display: grid;
-      gap: 9px;
-      padding-left: 4px;
-    }
-    .trace-step { display: grid; grid-template-columns: 14px minmax(0,1fr); gap: 9px; color: var(--ink-muted); font-size: 12px; }
-    .trace-step::before { content: ""; width: 8px; height: 8px; margin-top: 5px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface-raised); }
-    .trace-step strong { color: var(--ink); }
-
-    .drawer-scrim {
-      position: absolute;
-      inset: 0;
-      z-index: 40;
-      background: rgba(8, 14, 10, .28);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 160ms ease;
-    }
-    .drawer-scrim.open { opacity: 1; pointer-events: auto; }
-    .evidence-drawer {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      right: 0;
-      z-index: 50;
-      width: min(430px, 100%);
-      display: flex;
-      flex-direction: column;
-      background: var(--surface-raised);
-      border-left: 1px solid var(--line);
-      box-shadow: var(--shadow);
-      transform: translateX(102%);
-      transition: transform 190ms ease;
-    }
-    .evidence-drawer.open { transform: translateX(0); }
-    .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px; border-bottom: 1px solid var(--line); }
-    .drawer-body { padding: 20px; overflow-y: auto; }
-    .drawer-summary { padding: 14px; margin-bottom: 18px; background: var(--surface); border-radius: var(--radius-md); }
-    .drawer-summary strong { display: block; }
-    .drawer-summary span { display: block; margin-top: 4px; color: var(--ink-muted); font-size: 12px; }
-    .evidence-list { display: grid; gap: 10px; }
-    .evidence-item { padding: 13px 0; border-bottom: 1px solid var(--line); }
-    .evidence-item:last-child { border-bottom: 0; }
-    .evidence-item dt { color: var(--ink-muted); font-size: 11px; }
-    .evidence-item dd { margin: 4px 0 0; font-size: 13px; word-break: break-word; }
-    .evidence-item code { font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; font-size: 11px; }
-    .drawer-note { margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 11px; }
-
-    .toast {
-      position: absolute;
-      left: 50%;
-      bottom: 22px;
-      z-index: 70;
-      max-width: calc(100% - 32px);
-      padding: 9px 13px;
-      color: var(--surface-raised);
-      background: var(--ink);
-      border-radius: 9px;
-      box-shadow: var(--shadow);
-      transform: translate(-50%, 18px);
-      opacity: 0;
-      pointer-events: none;
-      transition: 160ms ease;
-      font-size: 12px;
-    }
-    .toast.show { opacity: 1; transform: translate(-50%, 0); }
-    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-
-    @media (max-width: 1080px) {
-      .app-shell { grid-template-columns: 76px minmax(0, 1fr); }
-      .sidebar { padding-inline: 10px; }
-      .nav-kicker, .nav-label, .nav-count, .sidebar-note { display: none; }
-      .nav-button { justify-content: center; padding-inline: 8px; }
-      .project-row { grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(95px, .6fr)) auto; }
-      .project-row .owner-column { display: none; }
-      .records-layout { grid-template-columns: minmax(0, 1fr) 280px; }
-    }
-
-    @media (max-width: 820px) {
-      .topbar { padding-inline: 14px; gap: 10px; }
-      .brand span { display: none; }
-      .scenario-control label { display: none; }
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .overview-grid, .records-layout, .detail-shell { grid-template-columns: 1fr; }
-      .project-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .record-row { grid-template-columns: minmax(160px, 1.2fr) minmax(100px, .6fr) auto; }
-      .record-row .record-secondary { display: none; }
-    }
-
-    @media (max-width: 640px) {
-      .app-shell { display: block; }
-      .topbar { min-height: 58px; position: sticky; }
-      .prototype-flag { max-width: 135px; overflow: hidden; text-overflow: ellipsis; }
-      .scenario-control { order: 5; width: 100%; }
-      .scenario-control select { width: 100%; max-width: none; }
-      .topbar { flex-wrap: wrap; padding-block: 9px; }
-      .sidebar {
-        position: static;
-        z-index: 15;
-        flex-direction: row;
-        padding: 7px 10px;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-        overflow-x: auto;
-      }
-      .nav-list { display: flex; gap: 5px; }
-      .nav-button { width: auto; min-width: 44px; }
-      .main { padding: 22px 14px 42px; }
-      .page-head { display: grid; }
-      .head-actions { justify-content: flex-start; }
-      .metrics { gap: 8px; }
-      .metric { padding: 13px; }
-      .metric-value { font-size: 23px; }
-      .project-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-      .project-row.header, .project-row .fact-cell { display: none; }
-      .project-summary { grid-template-columns: 1fr; }
-      .record-row { grid-template-columns: minmax(0, 1fr) auto; }
-      .record-row .record-value { display: none; }
-      .detail-grid { grid-template-columns: 1fr; }
-      .detail-title { display: grid; }
-      .attention-row, .source-row { align-items: start; }
-      .attention-meta { justify-content: flex-start; }
-    }
-
-    @media (pointer: coarse) {
-      button, select { min-height: 44px; }
-      .icon-button { width: 44px; height: 44px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
-    }
-    }
-  </style>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">P</span><span>Polyforge</span></div>
-      <div class="prototype-flag"><i data-lucide="info" aria-hidden="true"></i>交互原型 · 示例数据</div>
-      <div class="topbar-spacer"></div>
-      <div class="scenario-control">
-        <label for="scenario-select">对齐场景</label>
-        <select id="scenario-select" aria-label="切换示例状态">
-          <option value="standard">标准示例</option>
-          <option value="degraded">来源不可用</option>
-          <option value="integrity">数据不完整</option>
-        </select>
-      </div>
-      <button class="icon-button" id="theme-toggle" type="button" aria-label="切换到深色主题"><i data-lucide="moon" aria-hidden="true"></i></button>
-    </header>
-
-    <aside class="sidebar" aria-label="统一导航">
-      <div class="nav-kicker">控制台</div>
-      <nav class="nav-list">
-        <button class="nav-button" type="button" data-nav="overview" aria-current="page"><i data-lucide="layout-grid" aria-hidden="true"></i><span class="nav-label">全局状态</span><span class="nav-count">3</span></button>
-        <button class="nav-button" type="button" data-nav="project"><i data-lucide="folder-kanban" aria-hidden="true"></i><span class="nav-label">项目现场</span></button>
-        <button class="nav-button" type="button" data-nav="detail"><i data-lucide="list" aria-hidden="true"></i><span class="nav-label">当前明细</span></button>
-      </nav>
-      <div class="sidebar-note"><strong>只读状态面</strong>当前原型只呈现 <code>polyforge.overview.v1</code> 已有查看能力，不包含触发、重跑、发布或写回。</div>
-    </aside>
-
-    <main class="main" id="main-content">
-      <div class="content" id="view-root"></div>
-    </main>
-  </div>
-
-  <div class="drawer-scrim" id="drawer-scrim"></div>
-  <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" inert>
-    <div class="drawer-head"><div><p class="eyebrow">来源与证据</p><h2 id="drawer-title">事实依据</h2></div><button class="icon-button" id="drawer-close" type="button" aria-label="关闭证据抽屉"><i data-lucide="x" aria-hidden="true"></i></button></div>
-    <div class="drawer-body" id="drawer-body"></div>
-  </aside>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <script>
-    (() => {
-      const prototypeRoot = document.getElementById('polyforge-control-prototype');
-      const iconNames = { grid: 'layout-grid', project: 'folder-kanban', list: 'list', moon: 'moon', sun: 'sun', evidence: 'file-search', arrow: 'chevron-right', back: 'chevron-left', alert: 'triangle-alert', close: 'x', info: 'info' };
-      const icon = name => `<i data-lucide="${iconNames[name] || name}" aria-hidden="true"></i>`;
-      const typeLabels = { tasks: '任务', build: 'Build', test: 'Test', publish: 'Publish', git: 'Git' };
-      const statusLabels = { available: '可用', partial: '部分可用', unavailable: '不可用', unknown: '未知', stale: '已过时' };
-      const projects = {
-        atlas: {
-          id: 'atlas', initials: 'AT', name: 'Atlas Web', pmKey: 'DIA', status: 'partial', owner: 'team-atlas', work: '12 项 · 3 进行中', delivery: 'Build 通过', git: 'main · clean', updated: '11:24',
-          summary: { work: '12', delivery: '3 / 3 可关联', git: 'main · clean' },
-          blocker: 'QA 环境证书将于 11 月 13 日到期', blockerFrom: 'agent-ops',
-          records: {
-            tasks: [
-              { id: 'DIA-42', title: '统一登录态续期提示', state: '进行中', secondary: '高优先级', updated: '11:18', owner: 'Lin', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-42', description: '梳理失效前提示与恢复路径；当前任务事实来自 PM。' },
-              { id: 'DIA-39', title: '控制台空状态文案', state: '待处理', secondary: '普通', updated: '10:42', owner: 'Mira', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-39', description: '补齐无项目、无任务与来源不可用三类只读状态。' },
-              { id: 'DIA-37', title: '证据抽屉信息层级', state: '已完成', secondary: '普通', updated: '昨天', owner: 'Chen', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-37', description: '将 quality、观测时间与来源更新时间从主列表收进证据层。' }
-            ],
-            build: [
-              { id: 'build-218', title: 'atlas-web / linux-amd64', state: '成功', secondary: 'a8f51d2', updated: '11:12', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:218', description: '构建产物已生成；当前界面只展示事实，不提供下载或重跑。' },
-              { id: 'build-217', title: 'atlas-web / linux-amd64', state: '成功', secondary: 'f4210bf', updated: '昨天', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:217', description: '上一条可关联构建记录。' }
-            ],
-            test: [
-              { id: 'test-91', title: 'Atlas 回归测试', state: '126 / 128 通过', secondary: '2 失败', updated: '11:20', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:91', description: '失败是测试事实，不自动命名为 blocker。显式 blocker 仅来自 team 来源。' },
-              { id: 'test-90', title: 'Atlas 冒烟测试', state: '32 / 32 通过', secondary: '完成', updated: '昨天', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:90', description: '冒烟测试完整返回。' }
-            ],
-            publish: [
-              { id: 'publish-31', title: 'atlas-web v0.14.2', state: '已发布', secondary: 'build-218', updated: '11:22', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:31', description: '发布记录与 build-218 通过产物摘要关联。' },
-              { id: 'publish-30', title: 'atlas-web v0.14.1', state: '已发布', secondary: 'build-214', updated: '11 月 9 日', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:30', description: '上一版本发布事实。' }
-            ],
-            git: [
-              { id: 'a8f51d2', title: 'feat: align evidence drawer', state: 'main', secondary: 'clean', updated: '11:08', owner: 'Lin', quality: 'verified', source: 'git:atlas', evidence: 'git:atlas:HEAD', description: '本机只读 Git 观测；HEAD、分支与工作区状态已验证。' }
-            ]
-          }
-        },
-        gateway: {
-          id: 'gateway', initials: 'GW', name: 'Polyforge Gateway', pmKey: 'DIA', status: 'partial', owner: 'integration-owner', work: '8 项 · 1 进行中', delivery: '3 来源可用', git: 'main · clean', updated: '10:56',
-          summary: { work: '8', delivery: 'Build / Test / Publish', git: 'main · clean' }, ownerConflict: 'PM owner 为 gateway-test',
-          records: {
-            tasks: [{ id: 'DIA-51', title: '控制平台首稿交互原型', state: '进行中', secondary: '高优先级', updated: '10:51', owner: 'QY', quality: 'verified', source: 'pm', evidence: 'pm:issue:DIA-51', description: '以统一导航承载全局、项目与明细，不拆成四套后台。' }],
-            build: [{ id: 'build-224', title: 'gateway / linux-amd64', state: '成功', secondary: 'ebd08e8', updated: '10:44', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:224', description: 'Gateway 构建事实。' }],
-            test: [{ id: 'test-98', title: 'Gateway Go 测试', state: '全部通过', secondary: '6 packages', updated: '10:47', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:98', description: '测试结果完整。' }],
-            publish: [{ id: 'publish-36', title: 'gateway v0.1.0', state: '已发布', secondary: 'build-224', updated: '10:49', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:36', description: '只读发布事实。' }],
-            git: [{ id: 'ebd08e8', title: 'fix: isolate nested MCP client context', state: 'main', secondary: 'clean', updated: '11 月 9 日', owner: 'QY', quality: 'verified', source: 'git:gateway', evidence: 'git:gateway:HEAD', description: '本机 Git 证据。' }]
-          }
-        },
-        foundry: {
-          id: 'foundry', initials: 'FD', name: 'Foundry CLI', pmKey: 'FDY', status: 'available', owner: 'team-tools', work: '5 项 · 0 进行中', delivery: '最新链路完整', git: 'release/2.4 · clean', updated: '昨天',
-          summary: { work: '5', delivery: '链路完整', git: 'release/2.4 · clean' },
-          records: {
-            tasks: [{ id: 'FDY-18', title: '2.4 发布收尾', state: '已完成', secondary: '普通', updated: '昨天', owner: 'Mika', quality: 'verified', source: 'pm', evidence: 'pm:issue:FDY-18', description: '发布收尾任务。' }],
-            build: [{ id: 'build-211', title: 'foundry-cli / universal', state: '成功', secondary: '41ab992', updated: '昨天', owner: 'build-worker', quality: 'verified', source: 'build', evidence: 'build:job:211', description: '构建成功。' }],
-            test: [{ id: 'test-84', title: 'Foundry CLI 跨平台测试', state: '全部通过', secondary: '84 / 84', updated: '昨天', owner: 'test-worker', quality: 'verified', source: 'test', evidence: 'test:job:84', description: '测试完整。' }],
-            publish: [{ id: 'publish-27', title: 'foundry-cli v2.4.0', state: '已发布', secondary: 'build-211', updated: '昨天', owner: 'publish-worker', quality: 'verified', source: 'publish', evidence: 'publish:job:27', description: '发布成功。' }],
-            git: [{ id: '41ab992', title: 'chore: release foundry 2.4', state: 'release/2.4', secondary: 'clean', updated: '昨天', owner: 'Mika', quality: 'verified', source: 'git:foundry', evidence: 'git:foundry:HEAD', description: '本机 Git 证据。' }]
-          }
-        }
-      };
-
-      const state = {
-        view: 'overview', projectId: 'atlas', type: 'tasks',
-        selected: { tasks: 'DIA-42', build: 'build-218', test: 'test-91', publish: 'publish-31', git: 'a8f51d2' },
-        scenario: 'standard', theme: 'light', drawer: null, drawerReturn: null
-      };
-
-      const root = prototypeRoot.querySelector('#view-root');
-      const drawer = prototypeRoot.querySelector('#evidence-drawer');
-      const scrim = prototypeRoot.querySelector('#drawer-scrim');
-      const drawerBody = prototypeRoot.querySelector('#drawer-body');
-      const drawerTitle = prototypeRoot.querySelector('#drawer-title');
-      const drawerClose = prototypeRoot.querySelector('#drawer-close');
-      const themeButton = prototypeRoot.querySelector('#theme-toggle');
-      const scenarioSelect = prototypeRoot.querySelector('#scenario-select');
-      const toast = prototypeRoot.querySelector('#toast');
-      let toastTimer;
-
-      const project = () => projects[state.projectId];
-      const records = () => project().records[state.type];
-      const currentRecord = () => records().find(item => item.id === state.selected[state.type]) || records()[0];
-      const status = value => `<span class="status ${value}">${statusLabels[value] || value}</span>`;
-      const evidenceButton = (key, label = '证据') => `<button class="evidence-button" type="button" data-evidence="${key}">${icon('evidence')}${label}</button>`;
-      const scenarioStatus = (projectId, source, fallback) => {
-        if (state.scenario === 'degraded' && projectId === 'gateway' && source === 'build') return 'unavailable';
-        if (state.scenario === 'integrity' && projectId === 'atlas' && source === 'test') return 'partial';
-        return fallback;
-      };
-
-      function scenarioAlert() {
-        if (state.scenario === 'standard') return '';
-        const copy = state.scenario === 'degraded'
-          ? '<strong>来源不可用示例</strong>Gateway 的 Build 来源不可达；相关交付事实显示未知，不推断为失败或 blocker。'
-          : '<strong>数据完整性示例</strong>Atlas Test 返回 truncated、Publish 已过时，并出现 owner 冲突；主视图只提示影响，细节进入证据抽屉。';
-        return `<div class="scenario-alert" role="status">${icon('alert')}<div>${copy}</div></div>`;
-      }
-
-      function renderOverview() {
-        const attentionCount = state.scenario === 'standard' ? 2 : 3;
-        root.innerHTML = `
-          <div class="page-head">
-            <div><p class="eyebrow">全局状态</p><h1>项目现在怎么样</h1><p class="page-lead">先看需要关注的事实，再进入项目现场。状态来自静态示例，不代表真实在线环境。</p></div>
-            <div class="head-actions">${evidenceButton('portfolio', '组合证据')}</div>
-          </div>
-          ${scenarioAlert()}
-          <section class="metrics" aria-label="全局摘要">
-            <div class="metric"><div class="metric-label">项目</div><div class="metric-value">3</div><div class="metric-note">inventory 已验证</div></div>
-            <div class="metric"><div class="metric-label">需关注</div><div class="metric-value">${attentionCount}</div><div class="metric-note">影响判断的事实</div></div>
-            <div class="metric"><div class="metric-label">显式 blocker</div><div class="metric-value">1</div><div class="metric-note">仅来自 team 自报</div></div>
-            <div class="metric"><div class="metric-label">未知字段</div><div class="metric-value">${state.scenario === 'standard' ? 2 : 4}</div><div class="metric-note">不补猜测值</div></div>
-          </section>
-          <div class="overview-grid">
-            <section class="panel" aria-labelledby="attention-title">
-              <div class="panel-head"><div><h2 id="attention-title">需关注</h2><p class="panel-subtitle">失败、不可用和 blocker 分开表达</p></div><span class="quality">更新于 11:24</span></div>
-              <div class="attention-list">
-                <div class="attention-row"><div><div class="attention-title">Atlas Web ${status('partial')}</div><p class="attention-copy"><strong>显式 blocker：</strong>QA 环境证书将于 11 月 13 日到期</p></div><div class="attention-meta">${evidenceButton('team:atlas:blocker')}</div></div>
-                <div class="attention-row"><div><div class="attention-title">Polyforge Gateway ${status('unknown')}</div><p class="attention-copy"><strong>Team 来源不可用：</strong>agents 与 blockers 保持未知，不自动称为 blocker</p></div><div class="attention-meta">${evidenceButton('team:gateway')}</div></div>
-                ${state.scenario === 'degraded' ? `<div class="attention-row"><div><div class="attention-title">Gateway Build ${status('unavailable')}</div><p class="attention-copy"><strong>来源不可达：</strong>最新构建未知，不等于构建失败</p></div><div class="attention-meta">${evidenceButton('build:gateway:offline')}</div></div>` : ''}
-                ${state.scenario === 'integrity' ? `<div class="attention-row"><div><div class="attention-title">Atlas Test ${status('partial')}</div><p class="attention-copy"><strong>返回已截断：</strong>计数不可视为完整全集</p></div><div class="attention-meta">${evidenceButton('test:atlas:truncated')}</div></div>` : ''}
-              </div>
-            </section>
-            <section class="panel" aria-labelledby="sources-title">
-              <div class="panel-head"><div><h2 id="sources-title">来源概览</h2><p class="panel-subtitle">细节按需展开</p></div></div>
-              <div class="source-list">
-                ${sourceRow('PM', 'available', '3 项目 · 25 工作项', 'pm')}
-                ${sourceRow('Build', state.scenario === 'degraded' ? 'unavailable' : 'available', state.scenario === 'degraded' ? 'Gateway 未知' : '最新链路可读', 'build')}
-                ${sourceRow('Test', state.scenario === 'integrity' ? 'partial' : 'available', state.scenario === 'integrity' ? '1 返回截断' : '最新结果可读', 'test')}
-                ${sourceRow('Publish', state.scenario === 'integrity' ? 'stale' : 'available', state.scenario === 'integrity' ? '观测比来源晚 26h' : '最新发布可读', 'publish')}
-                ${sourceRow('Team', 'partial', '1 项目不可用', 'team')}
-                ${sourceRow('Git', 'available', '3 worktree 已验证', 'git')}
-              </div>
-            </section>
-          </div>
-          <section class="panel projects-panel" aria-labelledby="projects-title">
-            <div class="panel-head"><div><h2 id="projects-title">所有项目</h2><p class="panel-subtitle">点击项目进入同一控制平台中的项目现场</p></div></div>
-            <div class="project-list">
-              <div class="project-row header" aria-hidden="true"><span>项目</span><span class="owner-column">Owner</span><span>工作项</span><span>交付</span><span>Git</span><span></span></div>
-              ${Object.values(projects).map(projectRow).join('')}
-            </div>
-          </section>`;
-      }
-
-      function sourceRow(name, value, copy, key) {
-        return `<div class="source-row"><div><strong>${name}</strong><p class="panel-subtitle">${copy}</p></div><div class="attention-meta">${status(value)}${evidenceButton('source:' + key)}</div></div>`;
-      }
-
-      function projectRow(p) {
-        const deliveryStatus = scenarioStatus(p.id, 'build', p.status === 'available' ? 'available' : 'partial');
-        const deliveryCopy = state.scenario === 'degraded' && p.id === 'gateway' ? 'Build 未知' : p.delivery;
-        return `<div class="project-row">
-          <button class="project-open" type="button" data-project="${p.id}"><span class="project-avatar">${p.initials}</span><span class="project-name"><strong>${p.name}</strong><small>${p.pmKey} · ${status(p.status)}</small></span></button>
-          <div class="fact-cell owner-column"><strong>${p.owner}</strong><small>${p.ownerConflict || 'inventory owner'}</small></div>
-          <div class="fact-cell"><strong>${p.work}</strong><small>PM</small></div>
-          <div class="fact-cell"><strong>${deliveryCopy}</strong><small>${status(deliveryStatus)}</small></div>
-          <div class="fact-cell"><strong>${p.git}</strong><small>本机观测</small></div>
-          ${evidenceButton('project:' + p.id)}
-        </div>`;
-      }
-
-      function renderProject() {
-        const p = project();
-        const deliverySummary = state.scenario === 'degraded' && p.id === 'gateway' ? 'Build 未知 · 其余可用' : p.summary.delivery;
-        const ownerConflict = p.ownerConflict || (state.scenario === 'integrity' && p.id === 'atlas' ? 'PM owner 为 atlas-release' : '');
-        root.innerHTML = `
-          <div class="breadcrumb"><button type="button" data-go="overview">全局状态</button>${icon('arrow')}<span>${p.name}</span></div>
-          <div class="page-head">
-            <div><p class="eyebrow">项目现场 · ${p.pmKey}</p><h1>${p.name}</h1><p class="page-lead">任务、Build、Test、Publish 与 Git 共用同一项目上下文。</p></div>
-            <div class="head-actions">${status(p.status)}${evidenceButton('project:' + p.id, '项目证据')}</div>
-          </div>
-          ${scenarioAlert()}
-          <section class="project-summary" aria-label="项目摘要">
-            <div class="summary-cell"><small>Owner</small><strong>${p.owner}</strong>${ownerConflict ? `<div class="owner-conflict">冲突 · ${ownerConflict}</div>` : ''}</div>
-            <div class="summary-cell"><small>工作项</small><strong>${p.summary.work}</strong></div>
-            <div class="summary-cell"><small>交付</small><strong>${deliverySummary}</strong></div>
-            <div class="summary-cell"><small>Git</small><strong>${p.summary.git}</strong></div>
-          </section>
-          <div class="type-tabs" role="group" aria-label="项目事实类型">${typeTabs()}</div>
-          <div class="records-layout">
-            <section class="panel" aria-labelledby="records-title"><div class="panel-head"><div><h2 id="records-title">${typeLabels[state.type]}</h2><p class="panel-subtitle">点击条目进入统一明细框架</p></div><span class="quality">${records().length} 条示例</span></div><div class="record-list">${records().map(recordRow).join('')}</div></section>
-            <aside class="panel context-panel" aria-label="项目上下文"><h3>上下文</h3>${contextFacts(p)}</aside>
-          </div>`;
-      }
-
-      function typeTabs() {
-        return Object.entries(typeLabels).map(([key, label]) => `<button class="type-tab" type="button" data-type="${key}" aria-pressed="${state.type === key}">${label}</button>`).join('');
-      }
-
-      function recordRow(item) {
-        const adjusted = state.scenario === 'degraded' && state.projectId === 'gateway' && state.type === 'build'
-          ? { ...item, state: '未知', secondary: '来源不可用', quality: 'unknown' } : item;
-        return `<button class="record-row" type="button" data-record="${adjusted.id}"><span class="record-title"><strong>${adjusted.title}</strong><small>${adjusted.id}</small></span><span>${status(adjusted.quality === 'unknown' ? 'unknown' : recordStatus(adjusted.state))}</span><span class="record-value record-secondary">${adjusted.state} · ${adjusted.secondary}</span><span class="record-arrow">${icon('arrow')}</span></button>`;
-      }
-
-      function recordStatus(value) {
-        if (/失败|未知/.test(value)) return value.includes('未知') ? 'unknown' : 'partial';
-        if (/进行中|126/.test(value)) return 'partial';
-        return 'available';
-      }
-
-      function contextFacts(p) {
-        const explicitBlocker = p.blocker
-          ? `<div class="context-note"><strong>显式 blocker</strong><br>${p.blocker}<br><span class="quality">team · self_report · ${p.blockerFrom}</span></div>`
-          : `<div class="context-note">当前没有显式 team blocker。来源不可用或测试失败不会被自动改名为 blocker。</div>`;
-        return `<div class="context-fact"><span>项目 ID</span><strong>${p.id}</strong></div><div class="context-fact"><span>PM key</span><strong>${p.pmKey}</strong></div><div class="context-fact"><span>最近观测</span><strong>${p.updated}</strong></div><div class="context-fact"><span>报告范围</span><strong>project</strong></div>${explicitBlocker}`;
-      }
-
-      function renderDetail() {
-        const p = project();
-        const item = currentRecord();
-        const isDegraded = state.scenario === 'degraded' && p.id === 'gateway' && state.type === 'build';
-        const shown = isDegraded ? { ...item, state: '未知', secondary: '来源不可用', quality: 'unknown', description: 'Build 来源不可达，因此最新构建保持未知；这不等于构建失败，也不是显式 blocker。', evidence: 'build:gateway:offline' } : item;
-        root.innerHTML = `
-          <div class="breadcrumb"><button type="button" data-go="overview">全局状态</button>${icon('arrow')}<button type="button" data-go="project">${p.name}</button>${icon('arrow')}<span>${typeLabels[state.type]} 明细</span></div>
-          <div class="page-head"><div><p class="eyebrow">统一类型明细</p><h1>${typeLabels[state.type]} · ${shown.id}</h1><p class="page-lead">在同一导航和信息层级中切换事实类型；返回项目时保留当前类型与选择。</p></div><button class="back-button" type="button" data-go="project">${icon('back')}返回项目</button></div>
-          ${scenarioAlert()}
-          <div class="type-tabs" role="group" aria-label="切换明细类型">${typeTabs()}</div>
-          <div class="detail-shell">
-            <article class="panel detail-main">
-              <div class="detail-title"><div><h2>${shown.title}</h2><div class="detail-id">${shown.id}</div></div>${status(shown.quality === 'unknown' ? 'unknown' : recordStatus(shown.state))}</div>
-              <dl class="detail-grid">
-                <div class="detail-fact"><dt>状态</dt><dd>${shown.state}</dd></div>
-                <div class="detail-fact"><dt>补充</dt><dd>${shown.secondary}</dd></div>
-                <div class="detail-fact"><dt>负责人 / worker</dt><dd>${shown.owner}</dd></div>
-                <div class="detail-fact"><dt>最近更新</dt><dd>${shown.updated}</dd></div>
-                <div class="detail-fact"><dt>来源</dt><dd>${shown.source}</dd></div>
-                <div class="detail-fact"><dt>质量</dt><dd>${shown.quality}</dd></div>
-                <div class="detail-fact"><dt>Evidence ref</dt><dd><code>${shown.evidence}</code></dd></div>
-                <div class="detail-fact"><dt>项目</dt><dd>${p.name}</dd></div>
-              </dl>
-              <section class="detail-section"><h3>事实说明</h3><p>${shown.description}</p></section>
-              <section class="detail-section"><h3>关联路径</h3><div class="trace"><div class="trace-step"><div><strong>${shown.source}</strong><br>owner 返回结构化事实</div></div><div class="trace-step"><div><strong>Gateway</strong><br>保留质量、未知与关联状态</div></div><div class="trace-step"><div><strong>Polyforge 控制平台</strong><br>以只读明细呈现，不生成额外结论</div></div></div></section>
-            </article>
-            <aside class="panel context-panel"><h3>证据摘要</h3><div class="context-fact"><span>Observed</span><strong>2026-11-11 11:24</strong></div><div class="context-fact"><span>Source updated</span><strong>${shown.updated}</strong></div><div class="context-fact"><span>Quality</span><strong>${shown.quality}</strong></div><div class="context-fact"><span>Truncated</span><strong>${state.scenario === 'integrity' && state.type === 'test' ? 'true' : 'false'}</strong></div><div style="margin-top:14px">${evidenceButton(shown.evidence, '打开完整证据')}</div><div class="context-note">没有重跑、发布、下载、写回或日志正文操作；本页只对应现有 overview 查看事实。</div></aside>
-          </div>`;
-      }
-
-      function render() {
-        if (state.view === 'overview') renderOverview();
-        else if (state.view === 'project') renderProject();
-        else renderDetail();
-        prototypeRoot.querySelectorAll('[data-nav]').forEach(button => {
-          const current = button.dataset.nav === state.view;
-          button.toggleAttribute('aria-current', current);
-          if (current) button.setAttribute('aria-current', 'page');
-        });
-        globalThis.lucide?.createIcons({ attrs: { width: 18, height: 18 } });
-      }
-
-      function go(view) {
-        state.view = view;
-        render();
-      }
-
-      function evidenceData(key) {
-        const record = Object.values(projects).flatMap(p => Object.values(p.records).flat()).find(item => item.evidence === key);
-        const common = { observed: '2026-11-11 11:24:08 +08:00', updated: record?.updated || '2026-11-11 11:18:00 +08:00', quality: record?.quality || 'verified', truncated: 'false', stale: state.scenario === 'integrity' && key === 'source:publish' ? 'true' : 'false' };
-        if (key === 'team:atlas:blocker') return { title: 'Atlas 显式 blocker', source: 'team', category: 'team:self_report', entity: 'agent-ops / qa-cert', ...common, quality: 'self_report', note: 'blocker 来自 team 明确自报；不是从失败、不可用或任务状态推断。' };
-        if (key === 'team:gateway') return { title: 'Gateway Team 来源', source: 'team', category: 'source health', entity: 'gateway', ...common, quality: 'unknown', note: 'Team 来源不可用，agents 与 blockers 均保持未知。' };
-        if (key === 'build:gateway:offline') return { title: 'Gateway Build 来源', source: 'build', category: 'source health', entity: 'gateway', ...common, quality: 'unknown', note: '来源不可用只表示无法读取当前事实，不表示最后一次构建失败。' };
-        if (key === 'test:atlas:truncated') return { title: 'Atlas Test 返回', source: 'test', category: 'delivery:test', entity: 'test-91', ...common, quality: 'verified', truncated: 'true', note: '返回已截断，因此总量与后续记录不可视为完整。' };
-        if (key.startsWith('source:')) return { title: key.slice(7).toUpperCase() + ' 来源', source: key.slice(7), category: 'source health', entity: 'portfolio', ...common, note: '来源状态在每次读取中观测；主视图只展示影响判断所需的摘要。' };
-        if (key.startsWith('project:')) { const p = projects[key.slice(8)]; return { title: p.name, source: 'overview', category: 'project projection', entity: p.id, ...common, note: '项目身份来自 inventory 与 PM；Git 由本机只读观测，交付由 owner MCP 返回。' }; }
-        if (key === 'portfolio') return { title: '组合报告', source: 'overview', category: 'portfolio projection', entity: 'portfolio', ...common, note: '组合层保留各来源质量、unknown、conflict、stale 与 truncated，不补造正常态。' };
-        return { title: record?.title || '事实证据', source: record?.source || 'overview', category: 'entity fact', entity: record?.id || key, ...common, note: record?.description || '示例证据，用于验证信息层级与抽屉交互。' };
-      }
-
-      function openDrawer(key, trigger) {
-        const data = evidenceData(key);
-        state.drawer = key;
-        state.drawerReturn = trigger;
-        drawerTitle.textContent = data.title;
-        drawerBody.innerHTML = `<div class="drawer-summary"><strong>${data.note}</strong><span>交互原型 · 示例数据，不代表真实在线状态</span></div><dl class="evidence-list"><div class="evidence-item"><dt>Source</dt><dd>${data.source}</dd></div><div class="evidence-item"><dt>Category</dt><dd>${data.category}</dd></div><div class="evidence-item"><dt>Entity</dt><dd><code>${data.entity}</code></dd></div><div class="evidence-item"><dt>Quality</dt><dd>${data.quality}</dd></div><div class="evidence-item"><dt>Observed at</dt><dd>${data.observed}</dd></div><div class="evidence-item"><dt>Source updated at</dt><dd>${data.updated}</dd></div><div class="evidence-item"><dt>Stale</dt><dd>${data.stale}</dd></div><div class="evidence-item"><dt>Truncated</dt><dd>${data.truncated}</dd></div><div class="evidence-item"><dt>Evidence ref</dt><dd><code>${key}</code></dd></div></dl><p class="drawer-note">主视图保持项目决策密度；协议细节、quality 与时间信息集中在这里。颜色同时配有文字标签，状态不只依赖色彩。</p>`;
-        drawer.inert = false;
-        drawer.classList.add('open');
-        scrim.classList.add('open');
-        drawer.setAttribute('aria-hidden', 'false');
-        drawerClose.focus();
-      }
-
-      function closeDrawer() {
-        if (!state.drawer) return;
-        drawer.classList.remove('open');
-        scrim.classList.remove('open');
-        drawer.setAttribute('aria-hidden', 'true');
-        drawer.inert = true;
-        state.drawer = null;
-        const target = state.drawerReturn;
-        state.drawerReturn = null;
-        if (target?.isConnected) target.focus();
-      }
-
-      function showToast(message) {
-        clearTimeout(toastTimer);
-        toast.textContent = message;
-        toast.classList.add('show');
-        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
-      }
-
-      prototypeRoot.addEventListener('click', event => {
-        const evidence = event.target.closest('[data-evidence]');
-        if (evidence) { openDrawer(evidence.dataset.evidence, evidence); return; }
-        const projectButton = event.target.closest('[data-project]');
-        if (projectButton) { state.projectId = projectButton.dataset.project; state.type = 'tasks'; go('project'); return; }
-        const record = event.target.closest('[data-record]');
-        if (record) { state.selected[state.type] = record.dataset.record; go('detail'); return; }
-        const type = event.target.closest('[data-type]');
-        if (type) { state.type = type.dataset.type; state.selected[state.type] ||= records()[0]?.id; render(); return; }
-        const goButton = event.target.closest('[data-go]');
-        if (goButton) { go(goButton.dataset.go); return; }
-        const nav = event.target.closest('[data-nav]');
-        if (nav) {
-          if (nav.dataset.nav === 'project') go('project');
-          else if (nav.dataset.nav === 'detail') go('detail');
-          else go('overview');
-        }
-      });
-
-      scenarioSelect.addEventListener('change', () => {
-        state.scenario = scenarioSelect.value;
-        render();
-        showToast('已切换为“' + scenarioSelect.options[scenarioSelect.selectedIndex].text + '”示例');
-      });
-
-      themeButton.addEventListener('click', () => {
-        state.theme = state.theme === 'light' ? 'dark' : 'light';
-        prototypeRoot.dataset.theme = state.theme;
-        themeButton.innerHTML = icon(state.theme === 'light' ? 'moon' : 'sun');
-        themeButton.setAttribute('aria-label', state.theme === 'light' ? '切换到深色主题' : '切换到浅色主题');
-        globalThis.lucide?.createIcons({ attrs: { width: 18, height: 18 } });
-      });
-
-      drawerClose.addEventListener('click', closeDrawer);
-      scrim.addEventListener('click', closeDrawer);
-      drawer.addEventListener('keydown', event => {
-        if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); return; }
-        if (event.key === 'Tab') {
-          const focusable = [...drawer.querySelectorAll('button:not(:disabled)')];
-          if (!focusable.length) return;
-          const index = focusable.indexOf(prototypeRoot.ownerDocument.activeElement);
-          if (event.shiftKey && index <= 0) { event.preventDefault(); focusable.at(-1).focus(); }
-          else if (!event.shiftKey && index === focusable.length - 1) { event.preventDefault(); focusable[0].focus(); }
-        }
-      });
-      prototypeRoot.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
-
-      render();
-    })();
-  </script>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PolyForge · 统一工作台交互原型</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f7;--panel:#fff;--soft:#f1f3f4;--ink:#25292b;--muted:#687275;--line:#e1e5e7;--brand:#6c8cff;--accent:#4e57bd;--tint:#eff0ff;--button:#6c8cff;--fill:linear-gradient(90deg,#6c8cff,#b18cff);--on-button:#141827;--good:#236444;--good-bg:#eaf5ef;--warn:#8d631c;--warn-bg:#faf2e2;--danger:#b5373d;--danger-bg:#fcecef;--shadow:0 20px 80px #17202c29}
+body[data-mode=dark]{color-scheme:dark;--bg:#181c1e;--panel:#22282b;--soft:#2b3236;--ink:#eaf0f1;--muted:#a3b0b5;--line:#3a4448;--good:#92d4aa;--good-bg:#243d33;--warn:#e7c180;--warn-bg:#42392a;--danger:#ffadb2;--danger-bg:#482e33;--shadow:0 20px 80px #0006}
+*{box-sizing:border-box}body{margin:0;height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/1.5 'Avenir Next','PingFang SC','Microsoft YaHei',sans-serif;user-select:none}button,input,select,textarea{font:inherit;color:inherit}button{border:0;border-radius:9px;background:transparent;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;transition:background 130ms,transform 100ms}button:hover:not(:disabled){background:var(--soft)}button:active:not(:disabled){transform:scale(.97)}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}input,select,textarea{border:0;border-radius:9px;padding:10px 12px;background:var(--soft);min-width:0}input,textarea,.copyable,pre,code,.prose{user-select:text}input::placeholder,textarea::placeholder{color:var(--muted)}textarea{resize:vertical;min-height:94px}svg{width:18px;height:18px;flex-shrink:0;vertical-align:middle}h1,h2,h3,p{margin:0}h1{font-size:27px;line-height:1.35;font-weight:600;letter-spacing:-.7px}h2{font-size:17px;font-weight:600}h3{font-size:14px;font-weight:600}small{font-size:11px;color:var(--muted)}[hidden]{display:none!important}.muted{color:var(--muted)}.mono{font:12px/1.6 'SFMono-Regular',Consolas,monospace;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.stack{display:grid;gap:16px}.icon-button{width:36px;height:36px;padding:8px}.primary{background:var(--fill);color:var(--on-button);font-weight:600}.primary:hover:not(:disabled){background:var(--fill);filter:brightness(1.04)}.subtle{background:var(--soft)}.text-button{color:var(--accent);padding-inline:0}.tag{display:inline-flex;gap:6px;align-items:center;border-radius:6px;background:var(--soft);color:var(--muted);padding:4px 7px;font-size:11px;white-space:nowrap}.tag svg{width:13px;height:13px}.tag.good{color:var(--good);background:var(--good-bg)}.tag.warn{color:var(--warn);background:var(--warn-bg)}.tag.bad{color:var(--danger);background:var(--danger-bg)}.tag.active{background:var(--tint);color:var(--accent)}
+.review{min-height:40px;display:flex;align-items:center;gap:12px;padding:5px 18px;font-size:11px;color:var(--muted);flex-wrap:wrap}.review strong{color:var(--ink);font-weight:500}.review label{display:flex;align-items:center;gap:8px;margin-left:auto}.review select{font-size:11px;padding:5px 8px}.review button{padding:5px 8px;font-size:11px}.shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:8px;flex:1;min-height:0;padding:0 8px 8px}.sidebar{background:var(--panel);border-radius:14px;padding:23px 12px 12px;display:flex;flex-direction:column;gap:28px;min-height:0;overflow:auto}.wordmark{padding:0 12px;display:flex;gap:10px;align-items:center;font-size:19px;font-weight:650;letter-spacing:-.5px}.vmark{font-weight:700;color:var(--brand);font-size:29px;line-height:1}.wordmark small{display:block;font-size:9px;letter-spacing:1.8px;font-weight:500}.nav-group{display:grid;gap:4px}.nav-group small{padding:0 12px 7px;font-size:10px;letter-spacing:1.2px}.nav-group button{width:100%;justify-content:flex-start;gap:12px;text-align:left;min-height:40px}.nav-group button[aria-current=page]{background:var(--tint);color:var(--accent);font-weight:600}.nav-bottom{margin-top:auto}.workspace{background:var(--soft);padding:11px 12px;border-radius:10px;display:flex;gap:10px;align-items:center;margin-bottom:12px}.avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--tint);color:var(--accent);font-weight:600}.main{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--panel);border-radius:14px;overflow:hidden}.topbar{min-height:60px;display:flex;gap:16px;align-items:center;padding:12px 28px;flex-shrink:0}.breadcrumb{color:var(--muted);display:flex;gap:9px;align-items:center;font-size:12px}.breadcrumb svg{width:13px}.breadcrumb strong{color:var(--ink);font-weight:500}.scope-select{padding:6px 10px;background:var(--soft);max-width:200px}.scroll{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:16px 28px 30px}.content{max-width:1260px;margin:auto}.page-head{display:flex;gap:20px;align-items:center;justify-content:space-between;margin-bottom:24px}.page-head p{color:var(--muted);margin-top:8px;font-size:12px}.eyebrow{color:var(--muted);font-size:10px;letter-spacing:1.5px;margin-bottom:6px}.section-head{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:26px 0 14px}.section-head:first-child{margin-top:0}.panel{padding:20px;background:var(--soft);border-radius:12px;min-width:0}.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.service-tile{text-align:left;align-items:flex-start;justify-content:flex-start;padding:18px;background:var(--soft);border-radius:12px;white-space:normal;gap:13px;min-height:115px;width:100%}.service-tile:hover:not(:disabled){background:var(--tint)}.service-tile .tile-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--panel);color:var(--accent);flex-shrink:0}.service-tile p{color:var(--muted);font-size:12px;margin-top:5px}.service-tile small{display:block;margin-top:12px}.greeting{font-size:29px;letter-spacing:-1px;font-weight:600}.greeting span:nth-child(1){color:#6586dc}.greeting span:nth-child(2){color:#9171c9}.greeting span:nth-child(3){color:#438d88}.greeting span:nth-child(4){color:var(--brand)}.greeting span:nth-child(5){color:#d08752}.greeting span:nth-child(6){color:#a275b8}.greeting span:nth-child(7){color:#b96d7c}.notice{display:flex;gap:10px;padding:12px 14px;background:var(--soft);border-radius:10px;color:var(--muted);font-size:12px;align-items:flex-start;margin-bottom:18px}.notice svg{width:16px;margin-top:1px}.notice.warning{background:var(--warn-bg);color:var(--warn)}.notice.error{background:var(--danger-bg);color:var(--danger)}.notice.accent{background:var(--tint);color:var(--accent)}
+.table-wrap{overflow:auto;min-width:0}table{border-collapse:separate;border-spacing:0 5px;width:100%;text-align:left;font-size:12px}th{font-size:11px;color:var(--muted);font-weight:500;padding:9px 12px;background:var(--soft);white-space:nowrap}td{padding:11px 12px;vertical-align:middle}th:first-child{border-radius:8px 0 0 8px}th:last-child{border-radius:0 8px 8px 0}tbody tr:hover td{background:var(--soft)}td:first-child{border-radius:9px 0 0 9px}td:last-child{border-radius:0 9px 9px 0}.entity{display:flex;align-items:center;gap:12px;min-width:180px}.entity button{padding:0;justify-content:flex-start;white-space:normal;text-align:left;font-weight:600}.entity button:hover:not(:disabled){background:transparent;color:var(--accent)}.entity small{display:block;margin-top:3px;font-weight:400}.entity-icon{color:var(--accent);background:var(--tint);width:32px;height:32px;display:grid;place-items:center;border-radius:9px;flex-shrink:0}.empty{padding:64px 24px;text-align:center;color:var(--muted)}.empty svg{width:32px;height:32px;color:var(--accent);margin-bottom:12px}.empty h2{color:var(--ink);margin-bottom:6px}.empty p{max-width:440px;margin:auto}.empty button{margin-top:18px}.tabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap}.tabs button{color:var(--muted);padding:8px 14px}.tabs button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600}.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}.toolbar input{width:240px}.toolbar .tag{margin-left:auto}.pipeline-list{display:grid;gap:10px}.pipeline-entry{padding:18px;background:var(--soft);border-radius:12px;display:flex;gap:16px;align-items:center}.pipeline-entry h3 button{padding:0;font-size:15px}.pipeline-entry p{font-size:12px;color:var(--muted);margin-top:5px}.mini-flow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px}.mini-flow svg{width:13px;height:13px;color:var(--muted)}.pipeline-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:20px 0}.stage{position:relative;text-align:left;display:flex;align-items:flex-start;gap:12px;white-space:normal;background:var(--soft);padding:18px;min-height:115px}.stage>span:first-child{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--panel);flex-shrink:0}.stage[data-selected=true]{background:var(--tint)}.stage[data-selected=true]>span:first-child{background:var(--panel);color:var(--accent)}.stage p{font-size:12px;color:var(--muted);margin-top:7px}.stage .tag{margin-top:9px}.stage:not(:last-child)::after{content:'→';position:absolute;right:-16px;top:40px;color:var(--muted)}.metadata{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 22px}.metadata dt{color:var(--muted);font-size:11px;margin-bottom:5px}.metadata dd{margin:0;word-break:break-word;font-size:12px}.activity{display:grid;gap:18px}.activity-item{display:flex;gap:10px;align-items:flex-start}.activity-item svg{width:15px;height:15px;color:var(--muted);margin-top:2px}.activity-item p{font-size:12px}.activity-item small{display:block;margin-top:4px}.kv{display:flex;justify-content:space-between;gap:20px;padding:9px 0;font-size:12px}.kv span:first-child{color:var(--muted)}.log{font:12px/1.8 'SFMono-Regular',Consolas,monospace;background:var(--soft);padding:18px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:180px;margin:12px 0;user-select:text}.log .error-line{color:var(--danger)}.run-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px}.artifact{display:flex;align-items:center;gap:14px;padding:16px;background:var(--soft);border-radius:11px;margin-top:10px}.artifact>svg{color:var(--accent);width:25px;height:25px}.artifact h3{overflow-wrap:anywhere}.artifact p{margin-top:4px}.v-loading{color:var(--brand);font-size:28px;font-weight:700;display:inline-block;animation:breathe 1.65s ease-in-out infinite;transform-origin:center}.loading-surface{display:flex;justify-content:center;align-items:center;gap:12px;padding:60px;color:var(--muted)}@keyframes breathe{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.76);opacity:.25}}.skeleton{height:12px;border-radius:6px;background:var(--soft);margin:18px 0}.skeleton:nth-child(2n){width:70%}
+.setting-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:30px}.setting-nav{display:flex;flex-direction:column;align-items:stretch;gap:5px}.setting-nav button{justify-content:flex-start}.setting-nav button[aria-pressed=true]{color:var(--accent);background:var(--tint)}.palette-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.palette-choice{justify-content:flex-start;background:var(--soft);padding:12px;white-space:normal;text-align:left;min-height:55px}.palette-choice[aria-pressed=true]{background:var(--tint);color:var(--accent)}.swatch{width:24px;height:24px;border-radius:8px;flex-shrink:0}.palette-choice .check{margin-left:auto}.field{display:grid;gap:7px;font-size:12px}.field input,.field select,.field textarea{width:100%}.field small{font-size:11px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.wide{grid-column:1/-1}.mode-control{display:flex;gap:8px}.mode-control button{background:var(--soft);min-width:110px}.mode-control button[aria-pressed=true]{background:var(--tint);color:var(--accent)}.appearance-preview{margin-top:18px;padding:20px;background:var(--soft);border-radius:12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}.settings-description{font-size:12px;color:var(--muted);margin:8px 0 20px}.status-list{display:grid;gap:8px}.status-line{padding:15px;background:var(--soft);border-radius:10px;display:flex;align-items:center;gap:12px}.status-line p{font-size:12px;color:var(--muted);margin-top:4px}.status-line .tag{margin-left:auto}.issue-description{font-size:13px;line-height:1.65}.issue-description p{margin-bottom:12px}.issue-description ul{padding-left:20px;margin-top:8px}.source-evidence{padding:14px 0;display:grid;gap:6px}.source-evidence+ .source-evidence{margin-top:5px}.source-evidence strong{font-size:12px}.source-evidence code{font-size:11px;color:var(--muted)}details{background:var(--soft);padding:13px;border-radius:9px;margin-top:14px}summary{cursor:pointer;font-size:12px}.drawer-head{display:flex;align-items:flex-start;gap:12px;padding:22px 24px 16px}.drawer-head h2{margin-top:4px}.drawer-body{overflow:auto;min-height:0;padding:0 24px 24px;flex:1}.drawer{position:fixed;inset:8px 8px 8px auto;margin:0;width:min(500px,calc(100vw - 16px));max-width:none;max-height:none;height:calc(100dvh - 16px);border:0;background:var(--panel);color:var(--ink);padding:0;border-radius:15px;box-shadow:var(--shadow)}.drawer[open]{display:flex;flex-direction:column;animation:slide-in 190ms ease}.modal{padding:24px;border:0;color:var(--ink);background:var(--panel);border-radius:16px;box-shadow:var(--shadow);width:min(570px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow:auto}.modal h2{font-size:20px}.modal .modal-title{display:flex;align-items:center;gap:12px;margin-bottom:18px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.modal::backdrop,.drawer::backdrop{background:color-mix(in srgb,var(--bg) 60%,transparent);backdrop-filter:blur(12px)}@keyframes slide-in{from{transform:translateX(22px);opacity:.4}to{transform:translateX(0);opacity:1}}.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);font-size:12px;z-index:30;max-width:90vw}.inline-error{color:var(--danger);font-size:12px;padding-top:10px}.service-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+@media(min-width:1600px){.scroll{padding-top:24px}.content{max-width:1320px}}@media(max-width:1100px){.shell{grid-template-columns:180px minmax(0,1fr)}.split,.run-layout{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{padding-inline:20px}.scroll{padding-inline:20px}.palette-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pipeline-stages{gap:14px}.stage{padding:12px;gap:8px}.stage:not(:last-child)::after{right:-12px}}@media(max-width:760px){.shell{grid-template-columns:64px minmax(0,1fr);gap:6px;padding:0 6px 6px}.sidebar{padding:18px 7px;gap:20px}.wordmark{padding:0;justify-content:center}.wordmark>div,.nav-group small,.nav-group .nav-label,.workspace{display:none}.nav-group button{justify-content:center;padding:10px}.topbar{padding:10px 14px}.scroll{padding:12px 14px 24px}.breadcrumb{font-size:11px}.scope-select{max-width:130px}.grid{grid-template-columns:1fr}.page-head{align-items:flex-start;flex-wrap:wrap;gap:12px}h1{font-size:23px}.page-head p{margin-top:5px}.pipeline-stages{grid-template-columns:1fr;gap:8px}.stage{min-height:82px;align-items:center}.stage p,.stage .tag{margin-top:3px}.stage:not(:last-child)::after{display:none}.metadata{grid-template-columns:repeat(2,minmax(0,1fr))}.setting-layout{grid-template-columns:1fr;gap:16px}.setting-nav{flex-direction:row}.palette-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pipeline-entry{flex-wrap:wrap}.pipeline-entry>.row{width:100%;justify-content:flex-end}.review span{display:none}.review{padding-inline:12px;gap:8px}.review label{margin-left:0}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.greeting{font-size:25px}.toolbar input{flex:1;width:160px}.tag{font-size:11px}.service-tile{min-height:90px}}@media(max-width:400px){.palette-grid{grid-template-columns:1fr}.review strong{font-size:10px}.review select{max-width:110px}.topbar .tag{display:none}.metadata{grid-template-columns:1fr}.row{gap:7px}}@media(pointer:coarse){button,input,select{min-height:44px}input,select,textarea{font-size:16px}.icon-button{width:44px;height:44px}.review select{font-size:12px;min-height:32px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.v-loading{opacity:.65}}
+</style>
+</head>
+<body data-mode="light">
+<div class="review" aria-label="原型演示工具，非产品界面"><strong>交互原型 · 全部为示例数据</strong><span>不连接服务，不执行真实构建或发布</span><label>演示状态<select id="demo-state"><option value="normal">正常示例</option><option value="partial">来源部分不可用</option><option value="empty">空列表</option><option value="loading">正在读取</option><option value="error">读取失败</option><option value="integrity">记录不完整</option><option value="truncated">来源截断</option><option value="unlinked">关联未确定</option><option value="signed">签名成功方案（假想）</option></select></label><select id="event-outcome" aria-label="下一事件结果"><option value="next">正常事件</option><option value="fail">阶段失败</option><option value="interrupt">执行中断</option></select><button id="demo-event" class="subtle">推进运行事件</button></div>
+<div class="shell">
+<aside class="sidebar" aria-label="主导航">
+<div class="wordmark"><span class="vmark">V</span><div>PolyForge<small>CAVO WORKSPACE</small></div></div>
+<nav class="nav-group" id="primary-nav"><small>工作台</small>
+<button data-nav="overview" aria-label="总览"><i data-icon="house"></i><span class="nav-label">总览</span></button>
+<button data-nav="projects" aria-label="项目"><i data-icon="folder-kanban"></i><span class="nav-label">项目</span></button>
+<button data-nav="delivery" aria-label="交付 CD Platform"><i data-icon="workflow"></i><span class="nav-label">交付<span class="muted"> · CD</span></span></button>
+<button data-nav="tests" aria-label="测试"><i data-icon="flask-conical"></i><span class="nav-label">测试</span></button>
+<button data-nav="services" aria-label="服务"><i data-icon="server"></i><span class="nav-label">服务</span></button>
+</nav>
+<div class="nav-group nav-bottom"><div class="workspace"><span class="avatar">C</span><div>Cavo 本地工作区<small style="display:block;padding:0;letter-spacing:0">示例环境 · 未连接</small></div></div><button data-nav="settings" aria-label="设置"><i data-icon="settings-2"></i><span class="nav-label">设置</span></button></div>
+</aside>
+<main class="main" id="main"><header class="topbar"><div class="breadcrumb" id="breadcrumb"></div><span class="grow"></span><select class="scope-select" id="project-scope" aria-label="项目范围"><option value="all">全部项目</option><option value="sample">Electron Sample</option><option value="maker">Maker Desktop</option><option value="mako">Mako Desktop</option></select><span class="tag">离线样例</span><button class="icon-button" data-action="refresh" aria-label="重新读取示例"><i data-icon="refresh-cw"></i></button></header><div class="scroll" id="scroll"><div class="content" id="view"></div></div></main>
 </div>
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title"><div class="drawer-head"><div class="grow"><div class="eyebrow" id="drawer-eyebrow"></div><h2 id="drawer-title"></h2></div><button class="icon-button" data-action="close-drawer" aria-label="关闭详情"><i data-icon="x"></i></button></div><div class="drawer-body" id="drawer-body"></div></dialog>
+<dialog id="modal" class="modal" aria-labelledby="modal-title"><div class="modal-title"><h2 id="modal-title" class="grow"></h2><button class="icon-button" data-action="close-modal" aria-label="关闭弹窗"><i data-icon="x"></i></button></div><div id="modal-body"></div></dialog>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div><div id="live" class="sr" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const palettes={"laser":{"name":"蓝紫激光渐变","light":{"brand":"#6C8CFF","accent":"#4E57BD","button":"#6C8CFF","onButton":"#141827","tint":"#EFF0FF","fill":"linear-gradient(90deg,#6C8CFF 0%,#B18CFF 100%)"},"dark":{"brand":"#6C8CFF","accent":"#9CAFFF","button":"#6C8CFF","onButton":"#141827","tint":"#293249","fill":"linear-gradient(90deg,#6C8CFF 0%,#B18CFF 100%)"}},"gradient":{"name":"蓝紫红激光渐变","light":{"brand":"#6C8CFF","accent":"#4E57BD","button":"#6C8CFF","onButton":"#141827","tint":"#EFF0FF","fill":"linear-gradient(90deg,#6C8CFF 0%,#B18CFF 55%,#FB7185 100%)"},"dark":{"brand":"#6C8CFF","accent":"#9CAFFF","button":"#6C8CFF","onButton":"#141827","tint":"#293249","fill":"linear-gradient(90deg,#6C8CFF 0%,#B18CFF 55%,#FB7185 100%)"}},"lavender":{"name":"柔紫","light":{"brand":"#B18CFF","accent":"#7250B2","button":"#B18CFF","onButton":"#241735","tint":"#F3EEFC"},"dark":{"brand":"#B18CFF","accent":"#B18CFF","button":"#B18CFF","onButton":"#241735","tint":"#322B43"}},"tiffany":{"name":"蒂芙尼蓝","light":{"brand":"#81D8D0","accent":"#146E69","button":"#81D8D0","onButton":"#173F3C","tint":"#E5F7F4"},"dark":{"brand":"#81D8D0","accent":"#91E1D9","button":"#81D8D0","onButton":"#173F3C","tint":"#203E3C"}},"orange":{"name":"亮暖橙","light":{"brand":"#F28B61","accent":"#A8431B","button":"#F28B61","onButton":"#252A26","tint":"#FFF0E8"},"dark":{"brand":"#F28B61","accent":"#FFB58F","button":"#F28B61","onButton":"#252A26","tint":"#483126"}},"apricot":{"name":"透亮杏橙","light":{"brand":"#F4A078","accent":"#994216","button":"#F4A078","onButton":"#252A26","tint":"#FFF3E9"},"dark":{"brand":"#F4A078","accent":"#FFD0B6","button":"#F4A078","onButton":"#252A26","tint":"#443129"}},"yellow":{"name":"琥珀黄","light":{"brand":"#E5BE3A","accent":"#786008","button":"#E5BE3A","onButton":"#252A26","tint":"#FBF3D8"},"dark":{"brand":"#E5BE3A","accent":"#EBD16C","button":"#E5BE3A","onButton":"#252A26","tint":"#38321D"}},"cabernet":{"name":"赤霞珠红","light":{"brand":"#75313E","accent":"#75313E","button":"#7A3B42","onButton":"#FFFFFF","tint":"#F6ECEE"},"dark":{"brand":"#E6ABB6","accent":"#E6ABB6","button":"#D28D9A","onButton":"#2A171D","tint":"#3E2B30"}},"glacier":{"name":"冰川蓝 · V1","light":{"brand":"#276678","accent":"#276678","button":"#4A9DB0","onButton":"#04212A","tint":"rgba(74,157,176,.14)"},"dark":{"brand":"#72D7FF","accent":"#72D7FF","button":"#72D7FF","onButton":"#061016","tint":"rgba(114,215,255,.14)"}},"blue":{"name":"清蓝","light":{"brand":"#3366ee","accent":"#3366ee","button":"#3366ee","onButton":"#FFFFFF","tint":"#edf2ff"},"dark":{"brand":"#8baaff","accent":"#8baaff","button":"#3366ee","onButton":"#FFFFFF","tint":"#2a3758"}},"teal":{"name":"湖青","light":{"brand":"#087e8b","accent":"#087e8b","button":"#087e8b","onButton":"#FFFFFF","tint":"#e7f4f5"},"dark":{"brand":"#61c9d2","accent":"#61c9d2","button":"#087e8b","onButton":"#FFFFFF","tint":"#213f46"}},"green":{"name":"松绿","light":{"brand":"#16784b","accent":"#16784b","button":"#16784b","onButton":"#FFFFFF","tint":"#eaf5ee"},"dark":{"brand":"#72cda1","accent":"#72cda1","button":"#16784b","onButton":"#FFFFFF","tint":"#263e32"}},"coral":{"name":"莓红","light":{"brand":"#c44458","accent":"#c44458","button":"#c44458","onButton":"#FFFFFF","tint":"#fceef1"},"dark":{"brand":"#ff95a6","accent":"#ff95a6","button":"#c44458","onButton":"#FFFFFF","tint":"#492e38"}}};
+const icons={"house":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg>","folder-kanban":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z\"/><path d=\"M8 10v4\"/><path d=\"M12 10v2\"/><path d=\"M16 10v6\"/></svg>","workflow":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"8\" height=\"8\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M7 11v4a2 2 0 0 0 2 2h4\"/><rect width=\"8\" height=\"8\" x=\"13\" y=\"13\" rx=\"2\"/></svg>","flask-conical":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2\"/><path d=\"M6.453 15h11.094\"/><path d=\"M8.5 2h7\"/></svg>","server":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\"/><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\"/><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/></svg>","settings-2":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 17H5\"/><path d=\"M19 7h-9\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg>","refresh-cw":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg>","x":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>","cloud-off":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057\"/><path d=\"M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78\"/><path d=\"m2 2 20 20\"/></svg>","inbox":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/></svg>","chevron-right":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg>","arrow-up-right":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/></svg>","circle-alert":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/></svg>","plug":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 22v-5\"/><path d=\"M15 8V2\"/><path d=\"M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z\"/><path d=\"M9 8V2\"/></svg>","users":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></svg>","arrow-left":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/></svg>","play":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/></svg>","package":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><polyline points=\"3.29 7 12 12 20.71 7\"/><path d=\"m7.5 4.27 9 5.15\"/></svg>","file-search":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><circle cx=\"11.5\" cy=\"14.5\" r=\"2.5\"/><path d=\"M13.3 16.3 15 18\"/></svg>","terminal":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 19h8\"/><path d=\"m4 17 6-6-6-6\"/></svg>","copy":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg>","package-open":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 22v-9\"/><path d=\"M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z\"/><path d=\"M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13\"/><path d=\"M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z\"/></svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>","list":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/></svg>","network":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\"/><path d=\"M12 12V8\"/></svg>","rocket":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/><path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09\"/><path d=\"M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z\"/><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05\"/></svg>","circle-check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>","circle-x":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/></svg>","loader-circle":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/></svg>","circle-pause":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"10\" x2=\"10\" y1=\"15\" y2=\"9\"/><line x1=\"14\" x2=\"14\" y1=\"15\" y2=\"9\"/></svg>","circle-help":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/></svg>","circle":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg>","sun":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/></svg>","moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/></svg>"};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=name=>icons[name]||'';
+function hydrate(root=document){root.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));}
+const appearance={mode:'light',colors:{light:'laser',dark:'laser'}};
+try{const saved=JSON.parse(localStorage.getItem('cavo-polyforge-appearance')||'null');if(['light','dark'].includes(saved?.mode))appearance.mode=saved.mode;for(const mode of ['light','dark'])if(Object.hasOwn(palettes,saved?.colors?.[mode]))appearance.colors[mode]=saved.colors[mode];}catch{}
+function applyAppearance(save=false){document.body.dataset.mode=appearance.mode;const p=palettes[appearance.colors[appearance.mode]][appearance.mode];for(const [key,value]of Object.entries({brand:p.brand,accent:p.accent,button:p.button,fill:p.fill||p.button,'on-button':p.onButton,tint:p.tint}))document.body.style.setProperty('--'+key,value);if(save){try{localStorage.setItem('cavo-polyforge-appearance',JSON.stringify(appearance));}catch{announce('当前浏览器不允许保存，主题仍在本次页面中生效。');}}}
+const projects=[{id:'sample',name:'Electron Sample',key:'SAMPLE',desc:'本地 Electron fixture · 构建与测试样例',git:'main',commit:'a8f51d2',pm:'4 项 · 1 项进行中',build:'succeeded',readiness:'样例目标'},{id:'maker',name:'Maker Desktop',key:'MAKER',desc:'创作与加工工作台',git:'main',commit:'ed55fce',pm:'18 项 · 5 项进行中',build:'unknown',readiness:'尚未接入构建'},{id:'mako',name:'Mako Desktop',key:'MAKO',desc:'任务、会话与成果',git:'main',commit:'94a2d10',pm:'12 项 · 3 项进行中',build:'unknown',readiness:'尚未接入构建'}];
+const issues=[{id:'SAMPLE-14',project:'sample',title:'核对 Electron 首窗口挂载',status:'进行中',type:'任务',owner:'Lin',body:'验证应用启动、首窗口挂载和标题点击。验收对象限定为当前样例应用，不表示已经支持任意 Electron 应用。'},{id:'SAMPLE-13',project:'sample',title:'完善产物摘要展示',status:'待处理',type:'任务',owner:'Mira',body:'展示已持久化产物的名称、大小、摘要与本地路径。没有产物时保留未生成状态。'},{id:'SAMPLE-12',project:'sample',title:'关联同一份构建与测试产物',status:'已完成',type:'任务',owner:'Chen',body:'只有 SHA-256 一致时，才能在展示层关联构建和测试记录。关联本身不触发下游任务。'},{id:'SAMPLE-11',project:'sample',title:'检查中断任务恢复状态',status:'待处理',type:'缺陷',owner:'Lin',body:'服务重启后遗留 running 应显示 interrupted，不自动重跑。'},{id:'MAKER-82',project:'maker',title:'对齐三端加工准备状态',status:'进行中',type:'任务',owner:'Qy',body:'原型任务示例。真实项目进度以 PM 当前查询结果为准。'},{id:'MAKO-36',project:'mako',title:'保留会话中的任务成果',status:'待处理',type:'任务',owner:'Mira',body:'原型任务示例，不根据 Agent 自述推断任务完成。'}];
+const pipelines=[{id:'electron',name:'Electron 样例交付',project:'sample',target:'macos-electron',desc:'macOS arm64 · 构建 → E2E → 签名公证',support:'流程方案 · Web 待接入',enabled:true},{id:'maker',name:'Maker Desktop',project:'maker',target:'未配置',desc:'Qt 应用 · 目标插件与工程接入待完成',support:'目标未接入',enabled:false},{id:'ios',name:'iOS 应用',project:null,target:'ios',desc:'Xcode / App Store · 仅扩展方向',support:'未实现',enabled:false},{id:'android',name:'Android 应用',project:null,target:'android',desc:'Gradle / Android Store · 仅扩展方向',support:'未实现',enabled:false},{id:'web',name:'Web 应用',project:null,target:'web',desc:'静态资源构建与部署 · 仅扩展方向',support:'未实现',enabled:false}];
+const digest='9b18ca817ea2d771578d3f0320c457ad9007ae824bb1def08b217c30916ec38b';
+const jobs=[{id:'job-218',kind:'build',project:'sample',state:'succeeded',stage:'finished',ref:'main',commit:'a8f51d2',target:'macos-electron',time:'11-23 10:42',duration:'2m 18s',artifact:true},{id:'test-91',kind:'test',artifactJob:'job-218',project:'sample',state:'succeeded',stage:'finished',target:'macos-electron',time:'11-23 10:46',duration:'12s',artifact:true,passed:3,failed:0},{id:'publish-42',kind:'publish',artifactJob:'job-218',project:'sample',state:'failed',stage:'publishing',target:'macos-developer-id',time:'11-23 10:48',duration:'1s',artifact:false,error:'prerequisite_missing',message:'示例环境尚未配置 Developer ID 签名凭据。'},{id:'job-217',kind:'build',project:'sample',state:'failed',stage:'building',ref:'main',commit:'c8d30a1',target:'macos-electron',time:'11-22 18:24',duration:'43s',artifact:false,error:'build_failed',message:'应用打包退出，详细信息见脱敏日志。'},{id:'test-90',kind:'test',project:'sample',state:'failed',stage:'running_test',target:'macos-electron',time:'11-22 18:16',duration:'13s',artifact:true,passed:2,failed:1,error:'test_failed',message:'样例标题断言未通过。'},{id:'job-216',kind:'build',project:'sample',state:'interrupted',stage:'finished',ref:'main',commit:'d5a8f19',target:'macos-electron',time:'11-22 16:40',duration:'—',artifact:false}];
+const services=[{id:'gateway',name:'Gateway',subtitle:'总入口与跨服务状态聚合',port:'8930',icon:'network',mode:'只读',tools:['polyforge.status'],desc:'当前提供总览与单项目查询；本轮 Portal 控制操作属于后续 Web 接入设计。'},{id:'pm',name:'PM Platform',subtitle:'项目与工作项',port:'8080（可配置）',icon:'folder-kanban',mode:'只读',tools:['pm.project_list','pm.issue_list','pm.issue_get'],desc:'当前运行时为三个只读查询；创建、修改、拖动看板尚未接入，不能按完整 spec 宣称已实现。'},{id:'build',name:'Build Service',subtitle:'拉取源码、构建与归档',port:'8910',icon:'package',mode:'服务可操作 · Web 待接',tools:['build.start','build.status','build.artifact','build.list'],desc:'真实目标仅 macos-electron 样例；单并发，忙时拒绝，不排队。'},{id:'test',name:'E2E Platform',subtitle:'应用测试与结构化报告',port:'8920',icon:'flask-conical',mode:'服务可操作 · Web 待接',tools:['test.start','test.status','test.report','test.list'],desc:'当前仅固定 macOS Electron fixture；按本地路径与 SHA-256 接收产物，没有自动下游联动。'},{id:'publish',name:'Publish Service',subtitle:'Developer ID 签名与公证',port:'8911',icon:'rocket',mode:'服务可操作 · Web 待接',tools:['publish.start','publish.status','publish.artifact','publish.list'],desc:'本地签名、公证与 ZIP 产物，不等于已上传商店；真实证书验收需单独说明。'},{id:'team',name:'Team Service',subtitle:'团队动态来源 · 外部依赖',port:'8900',icon:'users',mode:'自述来源',tools:['snapshot'],desc:'来自 Mako 的团队快照，仅作自述信息展示。不是 PolyForge 自建的任务事实源。'}];
+const state={page:'overview',scope:'all',deliveryTab:'pipelines',runTab:'summary',pipeline:'electron',run:'job-218',runReturn:'runs',demo:'normal',filter:'all',query:'',settingsTab:'appearance',selectedStage:'build'};
+const labels={running:'进行中',succeeded:'成功',failed:'失败',interrupted:'已中断',unknown:'未知',pending:'未开始',unavailable:'来源不可用'};
+const kindLabel={build:'构建',test:'测试',publish:'签名发布'};
+function badge(status){return `<span class="tag ${status==='succeeded'?'good':status==='failed'?'bad':status==='running'?'active':status==='interrupted'?'warn':''}">${icon(status==='succeeded'?'circle-check':status==='failed'?'circle-x':status==='running'?'loader-circle':status==='interrupted'?'circle-pause':'circle-help')}${esc(labels[status]||status)}</span>`;}
+function btn(label,action,value='',cls=''){const names={'open-pipeline':'打开流程','open-run':'查看运行','close-modal':'关闭弹窗','close-drawer':'关闭详情'};return `<button type="button" class="${cls}" data-action="${action}" data-value="${esc(value)}"${cls.includes('icon-button')?' aria-label="'+esc((names[action]||'查看')+' '+value)+'"':''}>${label}</button>`;}
+function note(text,cls='',symbol='info'){return `<div class="notice ${cls}">${icon(symbol)}<div>${text}</div></div>`;}
+function head(title,subtitle,action=''){return `<div class="page-head"><div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;}
+function section(title,action=''){return `<div class="section-head"><h2>${title}</h2>${action}</div>`;}
+function filtered(items){return items.filter(x=>state.scope==='all'||x.project===state.scope||x.id===state.scope);}
+function announce(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(announce.timer);announce.timer=setTimeout(()=>$('#toast').hidden=true,2600);}
+function navigate(page){state.page=page;state.query='';state.filter='all';render();$('#scroll').scrollTop=0;}
+function commonState(){if(!['overview','projects','delivery','tests','services'].includes(state.page))return '';if(state.demo==='loading')return `<div class="loading-surface" role="status"><span class="v-loading" aria-hidden="true">V</span><span>正在读取来源…</span></div>`;if(state.demo==='error')return `<div class="empty">${icon('cloud-off')}<h2>当前未能读取服务</h2><p>保留查询范围与筛选条件。没有数据不代表没有任务。</p>${btn('重新读取','retry','','subtle')}</div>`;if(state.demo==='empty')return `<div class="empty">${icon('inbox')}<h2>当前范围暂无记录</h2><p>尚无项目或运行结果；这是空列表示例，不表示服务异常。</p>${btn('返回示例数据','retry','','subtle')}</div>`;return '';}
+function render(){document.querySelectorAll('[data-nav]').forEach(b=>{const active=b.dataset.nav===(['pipeline','flow','run'].includes(state.page)?state.page==='pipeline'||state.page==='flow'?'delivery':state.runReturn==='tests'?'tests':'delivery':state.page);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#project-scope').value=state.scope;$('#breadcrumb').innerHTML=`<span>PolyForge</span>${icon('chevron-right')}<strong>${{overview:'总览',projects:'项目',delivery:'交付',pipeline:'Pipeline',flow:'流程演示',run:'运行详情',tests:'测试',services:'服务',settings:'设置'}[state.page]}</strong>`;const special=commonState();const quality=state.demo==='truncated'?note('来源返回已截断：工作项总数保持未知，不把当前页数量当全部数量。'+btn('查看来源','evidence','truncated','text-button'),'warning'):state.demo==='unlinked'?note('有运行尚未关联或存在多个候选归属，不计入确定的项目交付。'+btn('查看关联问题','evidence','unlinked','text-button'),'warning'):'';$('#view').innerHTML=quality+(special||({overview:overviewView,projects:projectsView,delivery:deliveryView,pipeline:pipelineView,flow:flowView,run:runView,tests:testsView,services:servicesView,settings:settingsView}[state.page])());$('#live').textContent=$('#breadcrumb').textContent;hydrate();}
+function overviewView(){return `${head('<span class="greeting"><span>hi </span><span>c</span><span>a</span><span>v</span><span>o</span><span>r</span></span>','从项目到交付，在同一处继续工作。')}${state.demo==='partial'?note('测试来源本次不可用。其他来源继续展示，测试保持未知；不会回填为通过。','warning','cloud-off'):''}<div class="grid">${[['delivery','workflow','CD Platform','构建、测试与签名产物','查看交付流程'],['projects','folder-kanban','PM Platform','项目、工作项与 Git 现场','查看项目'],['tests','flask-conical','E2E Platform','测试运行与断言报告','查看测试']].map(([nav,ic,title,desc,cta])=>`<button class="service-tile" data-nav="${nav}"><span class="tile-icon">${icon(ic)}</span><div><h3>${title}</h3><p>${desc}</p><small>${cta} ↗</small></div></button>`).join('')}</div><div class="split" style="margin-top:28px"><div>${section('项目现场',btn('全部项目 '+icon('arrow-up-right'),'nav','projects','text-button'))}${projectsTable()}${section('最近交付',btn('查看运行 '+icon('arrow-up-right'),'delivery-tab','runs','text-button'))}${runTable(filtered(jobs).slice(0,4))}</div><aside class="panel"><div class="row" style="margin-bottom:18px"><h3 class="grow">需要关注</h3><span class="tag">示例</span></div><div class="activity"><div class="activity-item">${icon('circle-alert')}<div><p>签名发布缺少凭据</p><small>Publish Service · prerequisite_missing</small>${btn('查看失败阶段','open-run','publish-42','text-button')}</div></div><div class="activity-item">${icon('plug')}<div><p>Maker 尚未接入构建目标</p><small>现有 Electron fixture 不代表 Qt 应用可构建。</small></div></div><div class="activity-item">${icon('users')}<div><p>团队动态与任务状态分开显示</p><small>Agent 动态属于自述，不作为交付成功证据。</small>${btn('查看来源','service','team','text-button')}</div></div></div></aside></div>`;}
+function projectsTable(){const rows=projects.filter(x=>state.scope==='all'||x.id===state.scope);return `<div class="table-wrap"><table><caption class="sr">项目现场示例列表</caption><thead><tr><th>项目</th><th>工作项</th><th>Git</th><th>最近构建</th></tr></thead><tbody>${rows.map(p=>`<tr><td><div class="entity"><span class="entity-icon">${icon('folder-kanban')}</span><div>${btn(esc(p.name),'project',p.id)}<small>${esc(p.desc)}</small></div></div></td><td>${state.demo==='truncated'?'总数未知 · 来源截断':p.pm}</td><td><div class="mono">${p.git} · ${p.commit}</div><small>示例 Git 观察</small></td><td>${badge(p.build)}</td></tr>`).join('')}</tbody></table></div>`;}
+function projectsView(){return `${head('项目','任务来自 PM；Git 与交付记录保留各自来源。')}${projectsTable()}${section('工作项')}<div class="toolbar"><label class="sr" for="issue-search">搜索工作项</label><input id="issue-search" value="${esc(state.query)}" placeholder="搜索工作项名称或编号"><span class="tag">只读查询</span></div><div id="issue-list">${issueTable()}</div>`;}
+function issueTable(){const list=filtered(issues).filter(x=>(x.title+x.id).toLowerCase().includes(state.query.toLowerCase()));if(!list.length)return '<div class="empty">没有匹配的工作项</div>';return `<div class="table-wrap"><table><caption class="sr">PM 工作项示例</caption><thead><tr><th>工作项</th><th>类型</th><th>状态</th><th>负责人</th></tr></thead><tbody>${list.map(i=>`<tr><td><div class="entity"><div>${btn(esc(i.title),'issue',i.id)}<small class="mono">${i.id}</small></div></div></td><td>${i.type}</td><td><span class="tag ${i.status==='已完成'?'good':i.status==='进行中'?'active':''}">${i.status}</span></td><td>${i.owner}</td></tr>`).join('')}</tbody></table></div>`;}
+function deliveryView(){const tabs=[['pipelines','Pipeline'],['runs','运行记录'],['artifacts','产物']];return `${head('交付','以项目与目标组织 Pipeline；构建、测试、签名发布各自保留真实状态。')}${note('Pipeline 是本轮的流程视图提案。当前服务独立执行，尚无统一编排／自动串行 API。','', 'workflow')}<div class="tabs" aria-label="交付视图">${tabs.map(([id,t])=>`<button data-action="delivery-tab" data-value="${id}" aria-pressed="${state.deliveryTab===id}">${t}</button>`).join('')}</div>${state.deliveryTab==='pipelines'?pipelineList():state.deliveryTab==='runs'?runListView():artifactsView()}`;}
+function pipelineList(){const list=pipelines.filter(p=>state.scope==='all'||p.project===state.scope);if(!list.length)return `<div class="empty">${icon('workflow')}<h2>该项目尚未接入交付目标</h2><p>Pipeline 不会自动继承其他项目的构建能力。</p></div>`;return `<div class="pipeline-list">${list.map(p=>`<article class="pipeline-entry"><span class="entity-icon">${icon(p.enabled?'workflow':'plug')}</span><div class="grow"><h3>${btn(esc(p.name),'open-pipeline',p.id)}</h3><p>${esc(p.desc)}</p>${p.enabled?`<div class="mini-flow"><span class="tag good">构建样例</span>${icon('chevron-right')}<span class="tag good">E2E 样例</span>${icon('chevron-right')}<span class="tag warn">签名环境待配置</span></div>`:''}</div><div class="row"><span class="tag ${p.enabled?'active':''}">${p.support}</span>${btn(icon('arrow-up-right'),'open-pipeline',p.id,'icon-button')}</div></article>`).join('')}</div>`;}
+function runListView(){return `<div class="toolbar"><label class="sr" for="run-filter">运行状态</label><select id="run-filter">${[['all','全部状态'],['running','进行中'],['succeeded','成功'],['failed','失败'],['interrupted','已中断']].map(([id,t])=>`<option value="${id}" ${state.filter===id?'selected':''}>${t}</option>`).join('')}</select><span class="tag">最近 20 条 · 示例</span></div>${state.demo==='integrity'?note('有 1 条运行记录损坏，未参与列表。其他健康记录仍可查看。'+btn('查看来源问题','evidence','corrupt','text-button'),'warning','circle-alert'):''}<div id="runs-table">${runTable(filtered(jobs).filter(x=>state.filter==='all'||x.state===state.filter))}</div>`;}
+function runTable(list){if(state.demo==='partial')list=list.filter(j=>j.kind!=='test');if(!list.length)return '<div class="empty">当前范围没有匹配的运行记录</div>';return `<div class="table-wrap"><table><caption class="sr">服务运行示例列表</caption><thead><tr><th>运行</th><th>状态</th><th>目标</th><th>更新 / 耗时</th><th></th></tr></thead><tbody>${list.map(j=>`<tr><td><div class="entity"><span class="entity-icon">${icon(j.kind==='build'?'package':j.kind==='test'?'flask-conical':'rocket')}</span><div>${btn(kindLabel[j.kind]+' · '+esc(j.id),'open-run',j.id)}<small>${esc(j.ref?j.ref+' · '+j.commit:'Electron Sample')}</small></div></div></td><td>${badge(j.state)}</td><td class="mono">${j.target}</td><td>${j.time}<small style="display:block">${j.duration}</small></td><td>${btn(icon('chevron-right'),'open-run',j.id,'icon-button')}</td></tr>`).join('')}</tbody></table></div>`;}
+function pipelineView(){const p=pipelines.find(x=>x.id===state.pipeline);const enabled=p.enabled;const stage=state.selectedStage;return `${btn(icon('arrow-left')+'交付','nav','delivery','text-button')}${head(esc(p.name),esc(p.desc),enabled?'<div class="row">'+btn(icon('settings-2')+'编辑流程','edit-flow','','subtle')+btn(icon('play')+'运行流程','start-flow','','primary')+'</div>':'<span class="tag">目标未实现／未接入</span>')}${!enabled?note('此目标当前不能执行。展示扩展位置，不伪装存在构建、测试或发布插件。','warning','plug'):note('流程编辑与一键运行是本地产品方案演示；真实服务当前独立执行，尚无统一编排 API。','accent')}${flowRun?note(flowRun.name+' · '+flowRun.state+' '+btn('继续查看','flow-view','','text-button')):''}<div class="pipeline-stages">${['build','test','publish'].map((k,n)=>`<button class="stage" data-action="stage" data-value="${k}" data-selected="${stage===k}"><span>${icon(k==='build'?'package':k==='test'?'flask-conical':'rocket')}</span><div class="grow"><h3>${n+1}. ${kindLabel[k]}</h3><p>${k==='build'?'源码 → 应用归档':k==='test'?'同份归档 → 断言报告':'已校验归档 → 签名 ZIP'}</p><span class="tag ${enabled?(k==='publish'?'warn':'good'):''}">${enabled?(k!=='build'&&!flowPlan[k]?'本流程未启用':k==='publish'?'凭据待配置':'样例服务已实现'):'未接入'}</span></div></button>`).join('')}</div><div class="split"><section>${section(kindLabel[stage]+'阶段',enabled?btn(icon('play')+'发起'+kindLabel[stage],'prepare',stage,stage==='build'?'primary':'subtle'):'')}<dl class="metadata"><div><dt>目标</dt><dd class="mono">${enabled?(stage==='publish'?'macos-developer-id':'macos-electron'):esc(p.target)}</dd></div><div><dt>服务</dt><dd>${stage==='build'?'Build Service':stage==='test'?'E2E Platform':'Publish Service'}</dd></div><div><dt>触发方式</dt><dd>分步操作 / 流程演示</dd></div></dl>${note(stage==='build'?'引用与源码来自构建目标配置，UI 不接收仓库 token；构建成功后才有产物。':stage==='test'?'使用已成功构建的本地归档与 SHA-256。当前测试仅适用于固定 Electron 样例。':'需要有效 Developer ID 与 Keychain 配置。签名公证成功后产出本地 ZIP，不等于商店已发布。')}${enabled?runTable(jobs.filter(j=>j.kind===stage)):''}</section><aside class="panel"><h3>流程连接</h3><div class="kv"><span>源码引用</span><code>${esc(flowPlan.ref)}</code></div><div class="kv"><span>构建 → 测试</span><span>路径 + SHA-256</span></div><div class="kv"><span>构建 → 签名发布</span><span>路径 + SHA-256</span></div><div class="kv"><span>自动串行</span><span class="muted">方案演示 · 待实现</span></div><div class="kv"><span>失败重跑</span><span>重新发起新 job</span></div><small>Pipeline 关联不覆盖服务原始 job，也不从名称、时间相近推断同一次交付。</small></aside></div>`;}
+function artifactsView(onlyId=null){const list=(onlyId?jobs:filtered(jobs)).filter(j=>['build','publish'].includes(j.kind)&&j.state==='succeeded'&&j.artifact&&(!onlyId||j.id===onlyId));return `${note('产物留在本地服务。当前无浏览器下载接口，不提供假的下载按钮。')}${list.length?list.map(j=>`<div class="artifact">${icon('package')}<div class="grow"><h3>${j.kind==='publish'?'PolyforgeElectronSample-'+esc(j.version||'1.2.3')+'-macos.zip':'PolyforgeElectronSample-macos.zip'}</h3><p><small>${j.id} · ${j.kind==='publish'?'签名产物 · 假想成功':'arm64 · 118.4 MB · 示例值'}</small></p><small class="mono">${j.kind==='publish'?'查看独立输出摘要':'SHA-256 '+digest.slice(0,16)+'…'}</small></div>${btn('详情','artifact',j.id,'subtle')}</div>`).join(''):'<div class="empty">当前范围暂无已生成产物</div>'}`;}
+function testsView(){return `${head('测试','按产物摘要关联测试，查看结构化断言结果。',state.scope==='maker'||state.scope==='mako'?'':btn(icon('play')+'发起测试','prepare','test','primary'))}${state.demo==='partial'?note('测试来源本次不可用，结果保持未知。构建成功不会被当成测试通过。','warning','cloud-off'):''}${note('当前仅支持 macOS Electron 固定样例。iOS / Android / Web 没有可执行测试插件。')}${state.demo==='partial'?'<div class="empty">当前测试来源不可读取；不显示上次结果。</div>':runTable(filtered(jobs).filter(j=>j.kind==='test'))}`;}
+function runView(){const j=jobs.find(x=>x.id===state.run);if(state.demo==='partial'&&j.kind==='test')return head('测试来源不可用','当前 job 状态未知，请恢复来源后重新读取。')+btn('返回测试','nav','tests','subtle');return `${btn(icon('arrow-left')+(state.runReturn==='tests'?'测试':state.runReturn==='flow'?'流程演示':'运行记录'),'back-run','','text-button')}${head(kindLabel[j.kind]+' · '+esc(j.id),`Electron Sample · ${esc(j.target)}`,badge(j.state))}${j.state==='interrupted'?note('该运行因服务重启等原因中断，没有自动恢复或重试。','warning'):''}${j.kind==='publish'?note('此处的成功指本地签名公证与产物完成，不代表线上渠道发布成功。'):''}<div class="run-layout"><div><div class="tabs" aria-label="运行详情视图">${[['summary','概览'],['logs','日志'],['output',j.kind==='test'?'报告':'产物']].map(([id,t])=>`<button aria-pressed="${state.runTab===id}" data-action="run-tab" data-value="${id}">${t}</button>`).join('')}</div>${state.runTab==='logs'?logsView(j):state.runTab==='output'?outputView(j):runSummary(j)}</div><aside class="panel"><h3>运行信息</h3><div class="kv"><span>来源</span><span>${j.kind}-service</span></div><div class="kv"><span>状态</span><span>${labels[j.state]}</span></div><div class="kv"><span>阶段</span><code>${j.stage}</code></div><div class="kv"><span>更新时间</span><span>${j.time}</span></div><div class="kv"><span>耗时</span><span>${j.duration}</span></div>${j.artifactJob?'<div class="kv"><span>输入构建</span><code>'+esc(j.artifactJob)+'</code></div>':''}<div class="kv"><span>数据性质</span><span>离线示例</span></div>${btn(icon('file-search')+'查看来源与证据','evidence',j.id,'text-button')}</aside></div>`;}
+function runSummary(j){return `${j.state==='running'?note('<span class="v-loading" aria-hidden="true">V</span> 请求已受理，等待服务阶段事件。未获得进度总量，不显示百分比。','accent'):''}${j.error?`<div class="notice error" role="alert">${icon('circle-alert')}<div><strong>${esc(j.message)}</strong><div class="mono">${j.error}</div><div class="row" style="margin-top:10px">${btn(icon('terminal')+'查看日志','run-tab','logs','subtle')}${btn('查看服务配置','service',j.kind,'subtle')}</div></div></div>`:''}<h3>执行阶段</h3><div class="status-list" style="margin-top:14px">${stageRows(j)}</div><div class="row" style="margin-top:20px">${j.state==='running'?'':btn(icon('play')+'重新发起'+kindLabel[j.kind],'prepare',j.kind,'subtle')}${j.kind==='build'&&j.state==='succeeded'?btn('用此产物发起测试','from-artifact','test|'+j.id,'subtle')+btn('用此产物签名','from-artifact','publish|'+j.id,'subtle'):''}</div><p class="muted" style="font-size:11px;margin-top:12px">重新发起创建新 job，原有记录保留。当前服务没有取消／暂停接口。</p>`;}
+const stageDefinitions={build:[['fetching','拉取源码'],['building','构建应用'],['storing_artifact','保存产物']],test:[['preparing','准备与校验'],['running_test','运行测试'],['recording_report','记录报告']],publish:[['verifying_artifact','校验输入产物'],['publishing','签名、公证与校验'],['storing_artifact','保存最终归档']]};
+function stageRows(j){const stages=stageDefinitions[j.kind];const current=stages.findIndex(([code])=>code===j.stage);return stages.map(([code,n],i)=>{const status=j.state==='succeeded'?'succeeded':j.state==='interrupted'?'unknown':i===current?j.state:i<current?'succeeded':'pending';return `<div class="status-line">${icon(status==='succeeded'?'circle-check':status==='failed'?'circle-x':status==='running'?'loader-circle':'circle')}<div class="grow">${n}</div>${badge(status)}</div>`;}).join('');}
+function logsView(j){const lines=j.state==='running'?['[示例日志] 请求已受理','[stage] '+j.stage,'等待新的服务事件…']:j.state==='failed'?['[示例日志] target='+j.target,'[stage] '+j.stage,'[error] '+j.error, j.message]:j.state==='interrupted'?['[示例日志] 上一轮执行未形成终态','[recovery] state=interrupted']:['[示例日志] target='+j.target,'[stage] 验证输入','[stage] 完成处理','[result] state=succeeded'];return `${note('日志用于定位问题；状态以服务结构化记录为准。全文可选择复制。')}<pre class="log">${esc(lines.join('\n'))}</pre>${btn(icon('copy')+'复制日志','copy-log',j.id,'subtle')}`;}
+function outputView(j){if(j.state==='running')return '<div class="empty">运行尚未结束，报告或产物还未生成。</div>';if(j.kind==='test'&&['succeeded','failed'].includes(j.state))return `<div class="row" style="margin-bottom:18px"><h3 class="grow">断言报告</h3><span class="tag ${j.failed?'bad':'good'}">${j.passed} 通过 · ${j.failed} 失败</span></div><div class="status-list">${['应用启动','首窗口挂载','点击后标题与文本'].map((n,i)=>`<div class="status-line"><div class="grow">${n}</div>${badge(j.failed&&i===2?'failed':'succeeded')}</div>`).join('')}</div>${note('仅为固定样例的结构化报告。未提供截图，不通过截图推断结果。')}`;if(j.kind==='build'&&j.state==='succeeded')return artifactsView(j.id);if(j.kind==='publish'&&j.state==='succeeded')return publishOutput(j);return `<div class="empty">${icon('package-open')}<h2>尚无可用产物</h2><p>${j.kind==='publish'?'签名发布尚未成功，没有最终可分发归档。':'当前运行没有生成可读取的产物。'}</p></div>`;}
+function servicesView(){return `${head('服务','统一查看接入范围、来源状态与已有能力。')}${state.demo==='partial'?note('测试来源本次不可用。服务不可读与业务 job 失败是两种状态。','warning'):''}<div class="grid">${services.map(s=>`<button class="service-tile" data-action="service" data-value="${s.id}"><span class="tile-icon">${icon(s.icon)}</span><div class="grow"><h3>${s.name}</h3><p>${s.subtitle}</p><small>${s.mode}</small><div style="margin-top:10px"><span class="tag ${state.demo==='partial'&&s.id==='test'?'warn':''}">${state.demo==='partial'&&s.id==='test'?'来源不可用':'未连接 · 示例'}</span></div></div>${icon('arrow-up-right')}</button>`).join('')}</div>${section('当前接入说明')}<div class="panel"><p class="muted">本原型没有启动、停止或重启服务的能力。连接地址由受控部署配置提供，页面不收集密钥。Gateway 当前仅绑定本机，没有公网鉴权。</p>${btn('查看接口与接入状态','settings-tab','connections','text-button')}</div>`;}
+function publishOutput(j){const name='PolyforgeElectronSample-'+esc(j.version||'1.2.3')+'-macos.zip';const outputHash='4a04fba382696c940a3d4676e47f95e4c52fdbe18ea738b9fab7d313c74619a0';return `${note('假想成功分支：用于体验独立签名产物，不代表本机具备真实证书、公证 Accepted 或可分发产物。','accent')}<div class="artifact">${icon('package')}<div class="grow"><h3>${name}</h3><small>独立输出归档 · 示例</small></div><span class="tag good">演示成功</span></div><dl class="metadata"><div><dt>版本</dt><dd>${esc(j.version||'1.2.3')}</dd></div><div><dt>源构建</dt><dd>${esc(j.artifactJob||'来源未确定')}</dd></div><div><dt>线上发布</dt><dd>未上传渠道</dd></div></dl><h3>输出 SHA-256（示例）</h3><p class="mono copyable" style="margin:8px 0 16px">${outputHash}</p><h3>本地输出路径（示例）</h3><p class="mono copyable" style="margin:8px 0">/example/published/${esc(j.id)}/${name}</p>${btn(icon('copy')+'复制路径','copy','/example/published/'+j.id+'/'+name,'subtle')}`;}
+function settingsView(){return `${head('设置','同一品牌主题，按服务能力组织工作台。')}<div class="setting-layout"><nav class="setting-nav" aria-label="设置分类">${[['appearance','外观'],['connections','服务接入']].map(([id,t])=>`<button data-action="settings-tab" data-value="${id}" aria-pressed="${state.settingsTab===id}">${t}</button>`).join('')}</nav><section>${state.settingsTab==='appearance'?appearanceView():connectionsView()}</section></div>`;}
+function appearanceView(){const selected=appearance.colors[appearance.mode];return `<h2>外观</h2><p class="settings-description">浅色与深色可以分别选主题；切换不会改变项目与运行状态。</p><div class="mode-control">${[['light','浅色','sun'],['dark','深色','moon']].map(([id,t,i])=>`<button data-action="mode" data-value="${id}" aria-pressed="${appearance.mode===id}">${icon(i)}${t}</button>`).join('')}</div><h3 style="margin-top:26px">${appearance.mode==='light'?'浅色':'深色'}主题色</h3><div class="palette-grid">${Object.entries(palettes).map(([id,p])=>`<button class="palette-choice" data-action="palette" data-value="${id}" aria-pressed="${selected===id}"><span class="swatch" style="background:${p[appearance.mode].fill||p[appearance.mode].button}"></span><span>${p.name}${id==='laser'?'<small style="display:block">默认</small>':''}</span>${selected===id?'<span class="check">'+icon('check')+'</span>':''}</button>`).join('')}</div><div class="appearance-preview"><span class="v-loading" aria-label="品牌 V 呼吸加载示意">V</span><div class="grow"><h3>统一品牌与反馈</h3><small>V 收缩时变浅、透明；主动作渐变，图标与状态用单色。</small></div>${btn('主动作预览','preview','','primary')}</div>`;}
+function connectionsView(){return `<h2>服务接入</h2><p class="settings-description">只展示连接与能力，不在原型中改生产地址、鉴权或凭据。</p><div class="status-list">${services.map(s=>`<div class="status-line">${icon(s.icon)}<div class="grow"><h3>${s.name}</h3><p class="mono">loopback : ${s.port}</p></div>${btn('查看','service',s.id,'subtle')}</div>`).join('')}</div>${note('端口是现有文档中的默认或示例配置，不代表这些服务当前在线。')}`;}
+function openDrawer(title,eyebrow,html){$('#drawer-title').textContent=title;$('#drawer-eyebrow').textContent=eyebrow;$('#drawer-body').innerHTML=html;hydrate($('#drawer'));if(!$('#drawer').open)$('#drawer').showModal();}
+function projectDetail(id){const p=projects.find(x=>x.id===id);openDrawer(p.name,'项目现场 · 离线示例',`<p class="muted">${p.desc}</p><dl class="metadata"><div><dt>项目 Key</dt><dd>${p.key}</dd></div><div><dt>Git</dt><dd class="mono">${p.git}</dd></div><div><dt>当前修订</dt><dd class="mono">${p.commit}</dd></div></dl><div class="row">${btn(icon('list')+'查看工作项','project-issues',p.id,'subtle')}${btn(icon('workflow')+'查看交付','project-delivery',p.id,'subtle')}</div>${section('最近工作项')}${issues.filter(i=>i.project===p.id).map(i=>`<div class="status-line"><div class="grow">${btn(esc(i.title),'issue',i.id,'text-button')}<small style="display:block">${i.id}</small></div><span class="tag">${i.status}</span></div>`).join('')}${note('任务与 Git 来自不同事实源，项目相同不自动证明产物与当前修订一致。')}`);}
+function issueDetail(id){const i=issues.find(x=>x.id===id);openDrawer(i.title,i.id+' · PM 示例',`<div class="row"><span class="tag">${i.type}</span><span class="tag active">${i.status}</span></div><dl class="metadata"><div><dt>负责人</dt><dd>${i.owner}</dd></div><div><dt>来源</dt><dd>PM · human</dd></div><div><dt>更新</dt><dd>11-23 10:20</dd></div></dl><div class="issue-description prose"><p>${esc(i.body)}</p><h3>验收要求</h3><ul><li>保留真实来源与可追溯记录。</li><li>缺失或未知保持原状态。</li></ul></div>${note('当前运行时只提供读取。此处没有修改状态、创建任务或拖动看板能力。')}${btn(icon('file-search')+'来源与证据','evidence',i.id,'text-button')}`);}
+function serviceDetail(id){const s=services.find(x=>x.id===id);openDrawer(s.name,'服务能力 · 未连接',`<div class="row"><span class="entity-icon">${icon(s.icon)}</span><div class="grow"><h3>${s.subtitle}</h3><small>${s.mode}</small></div></div><p class="prose muted" style="margin-top:20px">${s.desc}</p><dl class="metadata"><div><dt>连接边界</dt><dd>本机 loopback</dd></div><div><dt>文档端口</dt><dd>${s.port}</dd></div><div><dt>当前连接</dt><dd>${state.demo==='partial'&&id==='test'?'不可用示例':'未连接'}</dd></div></dl><h3>当前契约</h3><div class="log" style="min-height:0">${s.tools.map(esc).join('\n')}</div>${id==='team'?note('团队信号始终标为 self_report；没有快照时保持未知，不从任务状态猜测 blocker。'):note('工具存在不代表网页已接通。新控制面、鉴权与流程编排由架构确定接缝。')}<div class="service-controls">${id==='pm'?btn('查看项目','drawer-nav','projects','subtle'):id==='test'?btn('查看测试','drawer-nav','tests','subtle'):['build','publish'].includes(id)?btn('查看交付','drawer-nav','delivery','subtle'):''}${btn('查看接入配置','drawer-settings','','subtle')}</div>`);}
+function evidenceDetail(id){if(id==='truncated'||id==='unlinked'){openDrawer(id==='truncated'?'来源已截断':'关联未确定','来源质量 · 示例',id==='truncated'?note('PM 列表达到本次查询预算；quality=truncated，计数为 unknown。','warning')+'<p class="prose">当前页仍可查看，不推测未返回的总数或任务状态。</p>':note('unlinked 与 ambiguous 原样保留，不猜测归属。','warning')+'<div class="source-evidence"><strong>示例运行 A · unlinked</strong><small>缺少可核对的 commit，未分配项目。</small></div><div class="source-evidence"><strong>示例运行 B · ambiguous</strong><small>多个候选项目共享同一产物摘要，关联尚未确定。</small></div>');return;}const corrupt=id==='corrupt';openDrawer(corrupt?'记录不完整':'来源与证据','离线示例 · 非实际证据',`${note(corrupt?'一条损坏记录不能遮蔽健康记录；坏记录不参与计数，不被补成失败 job。':'样例引用展示追溯结构；以下示例路径不代表实际文件存在。',corrupt?'warning':'')}<div class="source-evidence"><strong>来源对象</strong><code>${esc(id)}</code><small>观察时间：2026-11-23 10:50（示例）</small><small>来源更新时间：2026-11-23 10:48（示例）</small></div><div class="source-evidence"><strong>原始记录</strong><code>/example/data/jobs/${esc(id)}/job.json</code><small>${corrupt?'corrupt_job_record':'示例持久记录引用'}</small></div>${corrupt?'':`<div class="source-evidence"><strong>摘要关联</strong><code>${digest}</code><small>仅按精确 commit / SHA-256 关联，不按名称或近似时间。</small></div>`}${btn(icon('copy')+'复制引用','copy',`/example/data/jobs/${id}/job.json`,'subtle')}`);}
+function artifactDetail(id){const j=jobs.find(x=>x.id===id);if(j.kind==='publish'){openDrawer('签名产物','假想成功 · 非证书验收',publishOutput(j));return;}openDrawer('PolyforgeElectronSample-macos.zip','构建产物 · 示例',`<div class="artifact">${icon('package')}<div><h3>macOS arm64</h3><small>118.4 MB · 示例值</small></div></div><dl class="metadata"><div><dt>来源运行</dt><dd>${j.id}</dd></div><div><dt>修订</dt><dd class="mono">${j.commit}</dd></div></dl><h3>SHA-256</h3><p class="mono copyable" style="margin:8px 0 18px">${digest}</p><h3>本地产物路径</h3><p class="mono copyable" style="margin:8px 0">/example/artifacts/${j.id}/PolyforgeElectronSample-macos.zip</p>${btn(icon('copy')+'复制路径','copy',`/example/artifacts/${j.id}/PolyforgeElectronSample-macos.zip`,'subtle')}${note('没有浏览器下载接口。不以复制路径表示已经验证文件存在。')}<div class="row">${btn('发起样例测试','artifact-next','test|'+j.id,'subtle')}${btn('签名此归档','artifact-next','publish|'+j.id,'subtle')}</div>`);}
+function prepare(kind,sourceId=null){const active=jobs.find(j=>j.kind===kind&&j.state==='running');$('#modal-title').textContent='发起'+kindLabel[kind];const candidates=jobs.filter(j=>j.kind==='build'&&j.state==='succeeded'&&j.artifact);const artifact=sourceId?candidates.find(j=>j.id===sourceId):candidates[0];$('#modal-body').innerHTML=`${note('交互演示：仅创建本页临时记录，不向服务提交任务。','accent')}${active?note(`该服务已有运行 ${esc(active.id)}。单并发，新的请求不排队。${btn('查看运行','modal-run',active.id,'text-button')}`,'warning'):''}<form id="launch-form" data-kind="${kind}"><div class="form-grid"><label class="field wide">项目<input value="Electron Sample · 本地 fixture" readonly></label><label class="field wide">目标<select name="target"><option value="${kind==='publish'?'macos-developer-id':'macos-electron'}">${kind==='publish'?'macos-developer-id':'macos-electron'}</option><option disabled>iOS · 尚未实现</option><option disabled>Android · 尚未实现</option><option disabled>Web · 尚未实现</option></select></label>${kind==='build'?'<label class="field wide">源码引用<input name="ref" value="main" required maxlength="160"><small>由已有目标配置确定仓库，不在此粘贴 token。</small></label>':`<label class="field wide">构建产物<select name="artifact" ${artifact?'':'disabled'}>${artifact?candidates.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===artifact.id?'selected':'')+'>'+esc(x.id)+' · PolyforgeElectronSample-macos.zip</option>').join(''):'<option value="">暂无成功构建产物</option>'}</select><small class="mono">SHA-256 ${digest.slice(0,20)}… · 示例</small></label>`}${kind==='publish'?'<label class="field wide">版本号<input name="version" value="1.2.3" required maxlength="64"><small>Developer ID / Keychain 凭据在服务宿主配置，网页不收集密钥。</small></label>':''}</div>${kind==='test'?note('测试限定当前样例应用，非任意应用通用测试。'):kind==='publish'?note(state.demo==='signed'?'当前为假想签名成功方案，用于体验完整流程；没有实际证书或 Apple 验收。':'示例环境缺少凭据，提交后演示返回 prerequisite_missing。不会跳过签名或公证。','warning'):''}<p id="form-error" class="inline-error" role="alert"></p><div class="modal-actions">${btn('返回','close-modal','','subtle')}<button class="primary" type="submit" ${active||kind!=='build'&&!artifact?'disabled':''}>模拟提交${kindLabel[kind]}</button></div></form>`;hydrate($('#modal'));if(!$('#modal').open)$('#modal').showModal();}
+function launch(form){const kind=form.dataset.kind;if(jobs.some(j=>j.kind===kind&&j.state==='running')){$('#form-error').textContent='该服务正在忙，请打开现有运行。';return;}const data=new FormData(form);const ref=String(data.get('ref')??'main').trim();const version=String(data.get('version')||'').trim();if(kind==='build'&&!ref){$('#form-error').textContent='请填写源码引用。';return;}if(kind==='publish'&&!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(version)){$('#form-error').textContent='版本号需为 1–64 位安全字符，例如 1.2.3。';return;}const id=(kind==='test'?'test-':kind==='publish'?'publish-':'job-')+'demo-'+(jobs.filter(j=>j.demo).length+1);const j={id,kind,project:'sample',state:kind==='publish'&&state.demo!=='signed'?'failed':'running',stage:kind==='publish'?'verifying_artifact':kind==='test'?'preparing':'fetching',target:String(data.get('target')),ref,commit:'a8f51d2',time:'本页临时记录',duration:'—',artifact:false,artifactJob:data.get('artifact')||null,version,demo:true,event:0};if(kind==='publish'&&state.demo!=='signed'){j.stage='publishing';j.error='prerequisite_missing';j.message='示例环境尚未配置 Developer ID 签名凭据。';}jobs.unshift(j);$('#modal').close();state.run=id;state.runTab='summary';state.page='run';state.runReturn=kind==='test'?'tests':'runs';render();announce('已创建本页演示记录；真实服务未执行。');}
+function advanceDemo(){const j=jobs.find(x=>x.demo&&x.state==='running');if(!j){announce('先模拟提交构建、测试或运行流程，再推进服务事件。');return;}const outcome=$('#event-outcome').value;if(outcome==='fail'){j.state='failed';j.error=j.kind==='build'?'build_failed':j.kind==='test'?'test_failed':'publish_failed';j.message='当前阶段返回失败（演示事件），后续阶段未执行。';if(j.kind==='test'){j.passed=2;j.failed=1;}}else if(outcome==='interrupt'){j.state='interrupted';j.stage='finished';}else{j.event++;const stages=[...stageDefinitions[j.kind].map(x=>x[0]),'finished'];j.stage=stages[Math.min(j.event,stages.length-1)];if(j.stage==='finished'){j.state='succeeded';j.artifact=true;j.duration='示例耗时';if(j.kind==='test'){j.passed=3;j.failed=0;}}}if(flowRun?.jobIds.includes(j.id)&&j.state!=='running'){if(j.state!=='succeeded'){flowRun.state='未完成';}else continueFlow();}render();announce('演示事件：'+j.stage+' / '+labels[j.state]+'，非服务实测。');}
+async function copy(value){try{await navigator.clipboard.writeText(value);announce('已复制');}catch{openDrawer('复制内容','浏览器未允许剪贴板',`<p class="muted">可在下方选择文字并复制。</p><pre class="log">${esc(value)}</pre>`);}}
+function action(name,value){switch(name){case'nav':navigate(value);break;case'delivery-tab':state.deliveryTab=value;navigate('delivery');break;case'open-pipeline':state.pipeline=value;state.selectedStage='build';navigate('pipeline');break;case'stage':state.selectedStage=value;render();break;case'open-run':state.run=value;state.runTab='summary';state.runReturn=state.page==='tests'?'tests':'runs';navigate('run');break;case'back-run':state.deliveryTab='runs';navigate(state.runReturn==='tests'?'tests':state.runReturn==='flow'?'flow':'delivery');break;case'run-tab':state.runTab=value;render();break;case'prepare':prepare(value);break;case'edit-flow':editFlow();break;case'start-flow':confirmFlow();break;case'flow-job':state.run=value;state.runTab='summary';state.runReturn='flow';navigate('run');break;case'flow-view':navigate('flow');break;case'artifact':artifactDetail(value);break;case'artifact-next':$('#drawer').close();prepare(...value.split('|'));break;case'from-artifact':prepare(...value.split('|'));break;case'modal-run':$('#modal').close();state.run=value;state.runTab='summary';navigate('run');break;case'project':projectDetail(value);break;case'issue':issueDetail(value);break;case'service':serviceDetail(value);break;case'evidence':evidenceDetail(value);break;case'project-issues':$('#drawer').close();state.scope=value;navigate('projects');break;case'project-delivery':$('#drawer').close();state.scope=value;state.deliveryTab='pipelines';navigate('delivery');break;case'drawer-nav':$('#drawer').close();navigate(value);break;case'drawer-settings':$('#drawer').close();state.settingsTab='connections';navigate('settings');break;case'settings-tab':state.settingsTab=value;navigate('settings');break;case'mode':appearance.mode=value;applyAppearance(true);render();$('[data-action="mode"][data-value="'+value+'"]')?.focus?.();break;case'palette':appearance.colors[appearance.mode]=value;applyAppearance(true);render();$('[data-action="palette"][data-value="'+value+'"]')?.focus?.();break;case'preview':announce('当前主题已作用于所有页面、详情与弹窗。');break;case'close-drawer':$('#drawer').close();break;case'close-modal':$('#modal').close();break;case'copy':copy(value);break;case'copy-log':copy($('#view .log').textContent);break;case'retry':state.demo='normal';$('#demo-state').value='normal';render();break;case'refresh':announce('离线样例已重新呈现；未连接真实服务。');render();break;}}
+document.addEventListener('click',event=>{const b=event.target.closest('button');if(!b||b.disabled)return;if(b.dataset.nav){navigate(b.dataset.nav);return;}if(b.dataset.action)action(b.dataset.action,b.dataset.value);});
+document.addEventListener('submit',event=>{if(event.target.id==='launch-form'){event.preventDefault();launch(event.target);}if(event.target.id==='flow-form'){event.preventDefault();saveFlow(event.target);}if(event.target.id==='flow-launch'){event.preventDefault();launchFlow();}});
+$('#project-scope').addEventListener('change',event=>{state.scope=event.target.value;state.query='';if(['run','pipeline','flow'].includes(state.page)){state.page='delivery';state.deliveryTab='pipelines';}render();});
+$('#demo-state').addEventListener('change',event=>{state.demo=event.target.value;render();});$('#demo-event').addEventListener('click',advanceDemo);
+document.addEventListener('change',event=>{if(event.target.id==='run-filter'){state.filter=event.target.value;$('#runs-table').innerHTML=runTable(filtered(jobs).filter(x=>state.filter==='all'||x.state===state.filter));hydrate($('#runs-table'));}});
+document.addEventListener('input',event=>{if(event.target.id==='issue-search'){state.query=event.target.value;$('#issue-list').innerHTML=issueTable();hydrate($('#issue-list'));}});
+for(const d of [$('#drawer'),$('#modal')])d.addEventListener('click',event=>{if(event.target===d){const r=d.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)d.close();}});
+const flowPlan={ref:'main',test:true,publish:true,version:'1.2.3'};
+let flowRun=null;
+function flowStages(){return ['build',...(flowPlan.test?['test']:[]),...(flowPlan.publish?['publish']:[])];}
+function editFlow(){$('#modal-title').textContent='编辑交付流程';$('#modal-body').innerHTML=`${note('流程定义是本页产品方案，不写入服务配置；实际 Pipeline 契约待架构确认。','accent')}<form id="flow-form"><div class="form-grid"><label class="field wide">构建目标<select><option>macos-electron · 当前样例目标</option><option disabled>iOS / Android / Web · 未实现</option></select></label><label class="field wide">源码引用<input name="ref" value="${esc(flowPlan.ref)}" required maxlength="160"></label><label class="field wide"><span><input type="checkbox" name="test" ${flowPlan.test?'checked':''} style="width:auto"> 构建成功后测试</span><small>当前固定 Electron fixture；输入继承同一份产物摘要。</small></label><label class="field wide"><span><input type="checkbox" name="publish" ${flowPlan.publish?'checked':''} style="width:auto"> 签名、公证并输出 ZIP</span><small>需要宿主 Keychain；不包含商店上传。</small></label><label class="field wide">产物版本<input name="version" value="${esc(flowPlan.version)}" required maxlength="64"></label></div><p id="flow-error" class="inline-error" role="alert"></p><div class="modal-actions">${btn('返回','close-modal','','subtle')}<button class="primary" type="submit">保存本页方案</button></div></form>`;hydrate($('#modal'));$('#modal').showModal();}
+function saveFlow(form){const data=new FormData(form),ref=String(data.get('ref')||'').trim(),version=String(data.get('version')||'').trim();if(!ref||!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(version)){$('#flow-error').textContent='填写源码引用与 1–64 位安全字符版本号。';return;}Object.assign(flowPlan,{ref,version,test:data.has('test'),publish:data.has('publish')});$('#modal').close();render();announce('本页流程方案已更新，未写入服务配置。');}
+function confirmFlow(){const busy=jobs.find(j=>flowStages().includes(j.kind)&&j.state==='running');$('#modal-title').textContent='运行交付流程';$('#modal-body').innerHTML=`${note('一键流程为交互方案演示，当前没有统一 Pipeline 执行 API。所有记录仅在本页内存中。','accent')}<dl class="metadata"><div><dt>项目</dt><dd>Electron Sample</dd></div><div><dt>源码</dt><dd class="mono">${esc(flowPlan.ref)}</dd></div><div><dt>版本</dt><dd>${esc(flowPlan.version)}</dd></div></dl><div class="mini-flow">${flowStages().map(k=>'<span class="tag">'+kindLabel[k]+'</span>').join(icon('chevron-right'))}</div>${busy?note('服务正忙：'+esc(busy.id)+'。不排队，请先查看该运行。','warning'):note(state.demo==='signed'?'假想环境已配置，用于体验签名成功后的产物交互，不代表真实证书验收。':'成功才进入下一步；失败立即停止后续阶段。当前签名环境示例会返回凭据缺失。')}<form id="flow-launch"><div class="modal-actions">${btn('返回','close-modal','','subtle')}<button class="primary" type="submit" ${busy?'disabled':''}>模拟运行流程</button></div></form>`;hydrate($('#modal'));$('#modal').showModal();}
+function launchFlow(){if(jobs.some(j=>flowStages().includes(j.kind)&&j.state==='running'))return;flowRun={name:'本页流程演示 '+(jobs.filter(j=>j.flowDemo).length+1),state:'进行中',plan:{...flowPlan},stages:flowStages(),jobIds:[]};$('#modal').close();continueFlow();navigate('flow');}
+function continueFlow(){if(!flowRun)return;const kind=flowRun.stages[flowRun.jobIds.length];if(!kind){flowRun.state='演示完成';return;}const source=flowRun.jobIds.map(id=>jobs.find(j=>j.id===id)).find(j=>j.kind==='build');const j={id:(kind==='build'?'job':kind)+'-flow-demo-'+(jobs.filter(x=>x.flowDemo).length+1),kind,project:'sample',state:kind==='publish'&&state.demo!=='signed'?'failed':'running',stage:stageDefinitions[kind][0][0],target:kind==='publish'?'macos-developer-id':'macos-electron',ref:flowRun.plan.ref,commit:'a8f51d2',time:'本页临时记录',duration:'—',artifact:false,artifactJob:source?.id||null,version:flowRun.plan.version,demo:true,flowDemo:true,event:0};if(kind==='publish'&&state.demo!=='signed'){j.stage='publishing';j.error='prerequisite_missing';j.message='示例环境尚未配置 Developer ID 签名凭据。';flowRun.state='未完成';}jobs.unshift(j);flowRun.jobIds.push(j.id);}
+function flowView(){if(!flowRun)return pipelineView();return `${btn(icon('arrow-left')+'返回 Pipeline','open-pipeline','electron','text-button')}${head(flowRun.name,'流程方案演示 · 阶段由外部「推进运行事件」控制，不使用演示时钟。','<span class="tag '+(flowRun.state==='未完成'?'warn':'active')+'">'+flowRun.state+'</span>')}${note('此视图是待实现的编排体验，不是现有服务返回的 Pipeline 对象；每个模拟 job 仍分别保留。','accent')}<dl class="metadata"><div><dt>源码</dt><dd class="mono">${esc(flowRun.plan.ref)}</dd></div><div><dt>目标</dt><dd class="mono">macos-electron</dd></div><div><dt>版本</dt><dd>${esc(flowRun.plan.version)}</dd></div></dl><div class="status-list">${flowRun.stages.map(kind=>{const j=flowRun.jobIds.map(id=>jobs.find(x=>x.id===id)).find(x=>x.kind===kind);return `<div class="status-line">${icon(kind==='build'?'package':kind==='test'?'flask-conical':'rocket')}<div class="grow"><h3>${kindLabel[kind]}</h3><p>${j?esc(j.id)+' · '+esc(j.stage):'上游成功后才发起，不预建 job'}</p></div>${j?badge(j.state):'<span class="tag">尚未发起</span>'}${j?btn('查看','flow-job',j.id,'subtle'):''}</div>`;}).join('')}</div>${flowRun.state==='未完成'?note('流程未完成。原有阶段和错误保留，后续不继续；修复环境后需显式重新发起。','warning'):''}<div class="row" style="margin-top:20px">${btn('查看服务运行记录','delivery-tab','runs','subtle')}${flowRun.state!=='进行中'?btn('重新演示','start-flow','','subtle'):''}</div>`;}
+applyAppearance();render();
+</script>
+<!--
+Lucide 1.8.0 SVG subset, reused without changing geometry.
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+</body>
+</html>
