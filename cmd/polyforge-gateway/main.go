@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"flag"
 	"log"
 	"net/http"
@@ -14,6 +16,7 @@ import (
 	"github.com/xt-line/polyforge-kit/gateway/internal/httpapi"
 	"github.com/xt-line/polyforge-kit/gateway/internal/inventory"
 	"github.com/xt-line/polyforge-kit/gateway/internal/overview"
+	"github.com/xt-line/polyforge-kit/gateway/internal/pipeline"
 	"github.com/xt-line/polyforge-kit/gateway/internal/source"
 	webassets "github.com/xt-line/polyforge-kit/gateway/web"
 )
@@ -33,9 +36,27 @@ func main() {
 	for _, configured := range config.Sources {
 		endpoints[configured.SourceID] = configured.Endpoint
 	}
-	service := &overview.Service{Inventory: config, Sources: source.NewLiveReader(endpoints), Git: &gitevidence.Git{}}
+	dataDir := os.Getenv("POLYFORGE_GATEWAY_DATA_DIR")
+	projectIDs := make([]string, len(config.Projects))
+	for index, project := range config.Projects {
+		projectIDs[index] = project.ProjectID
+	}
+	pipelines, err := pipeline.Open(dataDir, projectIDs, nil)
+	if err != nil {
+		log.Fatalf("startup failed: %v", err)
+	}
+	controlToken, err := newControlToken()
+	if err != nil {
+		log.Fatalf("startup failed: generate control token: %v", err)
+	}
+	liveSources := source.NewLiveReader(endpoints)
+	service := &overview.Service{Inventory: config, Sources: liveSources, Git: &gitevidence.Git{}}
 	server := &http.Server{
-		Addr: *listenAddress, Handler: httpapi.New(service, webassets.Files),
+		Addr: *listenAddress,
+		Handler: httpapi.NewWithOptions(httpapi.Options{
+			Generator: service, Assets: webassets.Files, Inventory: config, Pipelines: pipelines,
+			Sources: liveSources, ControlToken: controlToken, AllowedHost: *listenAddress,
+		}),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 125 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 30 * time.Second,
 	}
 
@@ -51,4 +72,12 @@ func main() {
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("server failed: %v", err)
 	}
+}
+
+func newControlToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
 }

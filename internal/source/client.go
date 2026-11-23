@@ -69,7 +69,12 @@ func (c *SDKCaller) Call(ctx context.Context, endpoint, tool string, arguments m
 		return fmt.Errorf("source_unavailable: %w", err)
 	}
 	if result.IsError {
-		return errors.New("source_unavailable: tool returned an error")
+		for _, content := range result.Content {
+			if text, ok := content.(*mcp.TextContent); ok && strings.TrimSpace(text.Text) != "" {
+				return errors.New(text.Text)
+			}
+		}
+		return errors.New("source_unavailable: tool returned an error without a code")
 	}
 	if result.StructuredContent == nil {
 		return errors.New("contract_invalid: missing structuredContent")

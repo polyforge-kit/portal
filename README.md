@@ -1,10 +1,8 @@
-# Polyforge Gateway M0
+# PolyForge Gateway and Portal
 
-Polyforge Gateway is a loopback-only, read-only status surface. One deterministic overview use case powers the MCP tool `polyforge.status`, the REST API, and the embedded dependency-free Web dashboard.
+PolyForge Gateway is the loopback-only owner of the unified local Portal, deterministic portfolio projection, and the fixed per-project delivery Pipeline definition/run history.
 
-It does not store dynamic facts, poll in the background, call a model, write to PM, trigger delivery pipelines, or infer blockers from task state.
-
-Interactive control-platform prototype: [`docs/design/ui/prototype.html`](docs/design/ui/prototype.html) (offline sample data; not the production UI).
+**Do not deploy this process on a LAN, public interface, reverse proxy, or public host.** The control token is intentionally an in-memory same-origin bootstrap credential for one local browser session, not internet authentication. The listener rejects every non-loopback address at startup, and control requests additionally enforce loopback `RemoteAddr`, exact `Host`/same-origin `Origin`, JSON media type, bounded bodies, and the startup token.
 
 ## Run
 
@@ -13,20 +11,40 @@ Go 1.27.3 is required.
 ```bash
 cp configs/inventory.example.json configs/inventory.json
 # Replace the example project and verify every endpoint/repository path.
+export POLYFORGE_GATEWAY_DATA_DIR="$PWD/.local/polyforge-gateway"
 go run ./cmd/polyforge-gateway -inventory configs/inventory.json
 ```
 
-The default listener is `127.0.0.1:8930`. A wildcard, hostname, LAN, or public listen address is rejected because M0 has no inbound authentication.
+`POLYFORGE_GATEWAY_DATA_DIR` must be an absolute path. Pipeline definitions, runs, and append-only sequenced event arrays are atomically persisted under its `definitions/` and `runs/` directories. A Gateway restart changes any Gateway-owned `running` run to `interrupted` with `gateway_restarted`; existing owner job IDs are retained and no downstream work is resumed or cancelled.
 
-Endpoints:
+The default listener is `127.0.0.1:8930`. The startup-generated control token exists only in memory, is never logged or persisted, and is available to the same-origin Portal through the guarded bootstrap endpoint.
 
-- `POST /mcp` — stateless streamable HTTP MCP, exposing only `polyforge.status`
-- `GET /api/v1/overview` — portfolio overview
-- `GET /api/v1/projects/{project_id}` — project drill-down
-- `GET /healthz` — process liveness only
-- `GET /` — embedded operational dashboard
+## Surfaces
 
-Every overview read is current-call-only and carries source observation times, health, truncation, evidence, unknowns, and conflicts. `team` data remains `self_report`; unavailable sources remain explicit and make the overall result partial.
+- `GET /` - production Portal: overview, projects/issues, delivery, tests, services/evidence, and appearance
+- `POST /mcp` - read-only `polyforge.status`
+- `POST /control/mcp` - protected `pipeline.get/put/start/status/list`
+- `GET /api/v1/overview`
+- `GET /api/v1/projects/{project_id}`
+- `GET /api/v1/projects/{project_id}/issues`
+- `GET /api/v1/projects/{project_id}/issues/{issue_key}`
+- `GET/PUT /api/v1/projects/{project_id}/pipeline`
+- `POST /api/v1/projects/{project_id}/pipeline-runs`
+- `GET /api/v1/pipeline-runs?project_id=&limit=`
+- `GET /api/v1/pipeline-runs/{run_id}`
+- `GET /api/v1/pipeline-runs/{run_id}/events?after=`
+- `GET /api/v1/service-jobs/{build|test|publish}/{job_id}/{status|result|log}`
+- `GET /healthz` - process liveness only
+
+Mutation REST calls require `Content-Type: application/json`, `X-PolyForge-Control-Token`, and an `Idempotency-Key` exactly matching body `request_id`. Browser requests never submit repository paths, artifact paths, or commands. Job log reads call only the owner service's bounded `{service}.log` contract with a validated service/job ID and byte cursor; Gateway never opens an evidence path supplied by a browser.
+
+## Current Delivery Boundary
+
+Each inventory project has one `delivery` Pipeline. Its topology is fixed to Build, optional Test, optional Publish. The only accepted targets are `macos-electron` and `macos-developer-id`; there is no generic DAG, queue, cancel, retry, or resume operation.
+
+The current checked-in Build MCP facade still declares `build.start` non-idempotent and does not expose `request_id` or `build.log`. Because Build is always the first node, Gateway does not call that unsafe start contract. A Pipeline start is durably recorded as a failed run with `unsupported_owner_idempotency`, and enabled downstream nodes are marked `skipped/upstream_not_succeeded`. This is an explicit compatibility result, not simulated execution. Test already exposes request-id idempotency and bounded logs, but cannot be reached until Build satisfies the same contract. Publish's current facade also lacks those final control fields.
+
+The Portal can read real owner `list/status/artifact/report/log` responses that exist. Missing tools return `unsupported`; unavailable services and partial/truncated/unlinked/ambiguous/unknown facts remain visible. Team data remains `self_report`.
 
 ## Inventory
 
@@ -34,56 +52,27 @@ Inventory is strict JSON. Unknown fields, duplicate IDs, missing required source
 
 ## Linux Docker Compose
 
-The included Compose stack packages only capabilities that are valid in a Linux host-network environment: PostgreSQL 17, the one-shot PM migration, PM service, and Gateway. It does not containerize or claim support for build/publish/test/team workers, Electron, Qt, macOS E2E, Apple signing, mako-core, a model, or Agent Service.
-
-Set a required database password in the environment, then build and start the local images:
+The included Compose stack packages PostgreSQL, PM, and Gateway for a Linux host-network environment. It does not containerize or claim build/publish/test/team workers. Docker Desktop or Colima on macOS runs containers inside a VM, so this topology is not guaranteed to reach workers on the macOS host.
 
 ```bash
 export POLYFORGE_POSTGRES_PASSWORD='choose-a-local-password'
 docker compose build
 docker compose up -d
-docker compose ps
 ```
 
-Use the equivalent `docker-compose` commands on hosts that install Compose as a standalone binary.
-
-The local image names are `polyforge-pm:local` and `polyforge-gateway:local`; this workflow does not seed PM data and does not push either image. `pm-migrate` accepts its documented exit code `3` (all migrations already applied), so recreating the one-shot container remains successful.
-
-The stack uses Linux `network_mode: host` deliberately because PM and Gateway reject non-loopback listeners. PostgreSQL binds only `127.0.0.1:55433`, PM binds `127.0.0.1:18080`, and Gateway binds `127.0.0.1:8930`; there are no bridge port mappings. Docker Desktop or Colima on macOS runs containers inside a VM, so this topology is not guaranteed to reach build/publish/test/team workers running on the macOS host.
-
-`configs/inventory.compose.example.json` identifies build (`8910`), publish (`8911`), test (`8920`), and team (`8900`) as loopback endpoints, but Compose does not start them. They must already be external services/workers in the same Linux host network. When absent, Gateway reports those sources as `unavailable` and the overview as `partial`; it never invents healthy results. The repository tree is mounted read-only at `/repos`, and Git trust is limited to the four configured evidence paths.
-
-With the stack running:
-
-```bash
-curl http://127.0.0.1:8930/healthz
-curl http://127.0.0.1:8930/api/v1/overview
-# Web: http://127.0.0.1:8930/
-# MCP: http://127.0.0.1:8930/mcp
-```
-
-Stop the stack without deleting its PostgreSQL volume:
-
-```bash
-docker compose down
-```
-
-PM migrations create schema only: they do not seed projects or work items. Until real PM data contains the inventory keys, project identity and work counts remain `unknown`, and the overview remains `partial`.
+The Gateway data volume persists only orchestration state. Control tokens remain process-memory-only. Missing external workers are reported as unavailable; the stack never invents healthy results.
 
 ## Mako Client Handoff
 
-Mako consumes the Gateway as an external MCP client; Gateway does not embed mako-core.
-
-- Endpoint: `http://127.0.0.1:8930/mcp`
-- Tool: `polyforge.status`
-- Portfolio arguments: `{}`
-- Gateway project arguments: `{"project_id":"gateway"}`
-- Skill: `skills/polyforge-status/SKILL.md`
+Mako remains an external read-only MCP client of `http://127.0.0.1:8930/mcp` using `polyforge.status`; Gateway does not embed mako-core. The existing `skills/polyforge-status/SKILL.md` handoff remains valid. `/control/mcp` is a separate protected local endpoint and must not replace the read-only status connection.
 
 ## Verify
 
 ```bash
 go test ./...
 go vet ./...
-/Users/qy/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/polyforge-status
+node --check web/app.js
+git diff --check
 ```
+
+The offline prototype at `docs/design/ui/prototype.html` is retained only as design input. Its sample entities and timers are not part of the production Portal.

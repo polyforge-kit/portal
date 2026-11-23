@@ -3,58 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>Polyforge Field Report</title>
+  <meta name="color-scheme" content="light dark">
+  <title>PolyForge Portal</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
-  <div class="grain" aria-hidden="true"></div>
-  <header class="masthead">
-    <a class="wordmark" href="#" data-action="portfolio"><span>POLY</span>FORGE</a>
-    <div class="scope"><span class="pulse"></span><span id="scope-label">PORTFOLIO / LIVE READ</span></div>
-    <button class="refresh" type="button" data-action="refresh">刷新现场</button>
-  </header>
-  <main>
-    <section class="hero reveal">
-      <p class="eyebrow">LEADER FIELD REPORT · READ ONLY</p>
-      <h1>把事实和<br><em>猜测</em>分开。</h1>
-      <div class="report-meta">
-        <span id="overall" class="stamp">LOADING</span>
-        <p>本页直接读取 Gateway 当前结果。没有轮询、缓存、健康评分，也不把 agent 自述升级为实证。</p>
-      </div>
+<body data-mode="light">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="PolyForge 总览"><span class="brand-mark">V</span><strong>PolyForge</strong></a>
+      <nav aria-label="主导航">
+        <a href="#overview" data-nav="overview" data-short="总"><span>总览</span></a>
+        <a href="#projects" data-nav="projects" data-short="项"><span>项目</span></a>
+        <a href="#delivery" data-nav="delivery" data-short="交"><span>交付</span></a>
+        <a href="#tests" data-nav="tests" data-short="测"><span>测试</span></a>
+        <a href="#services" data-nav="services" data-short="服"><span>服务</span></a>
+        <a href="#settings" data-nav="settings" data-short="设"><span>设置</span></a>
+      </nav>
+      <div class="sidebar-foot"><span class="source-dot"></span><span id="shell-status">读取中</span></div>
+    </aside>
+    <section class="workspace">
+      <header class="topbar">
+        <div>
+          <p class="kicker" id="page-kicker">PORTAL</p>
+          <h1 id="page-title">总览</h1>
+        </div>
+        <div class="top-actions">
+          <label class="project-scope">项目范围<select id="project-scope"><option value="">全部项目</option></select></label>
+          <button id="refresh" class="icon-button" type="button" aria-label="刷新" title="刷新">↻</button>
+        </div>
+      </header>
+      <main id="view" tabindex="-1"><div class="page-loading"><span class="brand-mark">V</span><p>读取当前事实</p></div></main>
     </section>
-
-    <section id="error-panel" class="error-panel" hidden>
-      <strong>读取失败</strong><p id="error-text"></p><button data-action="refresh">重试</button>
-    </section>
-
-    <section class="source-strip reveal" aria-labelledby="source-title">
-      <div class="section-heading"><p>01 / INGEST</p><h2 id="source-title">事实源</h2></div>
-      <div id="sources" class="source-grid skeleton"></div>
-    </section>
-
-    <section class="split reveal">
-      <article aria-labelledby="projects-title">
-        <div class="section-heading"><p>02 / PROJECTS</p><h2 id="projects-title">项目现场</h2></div>
-        <div id="projects" class="project-list skeleton"></div>
-      </article>
-      <aside class="team-panel" aria-labelledby="team-title">
-        <div class="section-heading"><p>03 / SELF REPORT</p><h2 id="team-title">团队信号</h2></div>
-        <div id="team"></div>
-      </aside>
-    </section>
-
-    <section id="detail" class="detail reveal" hidden aria-labelledby="detail-title">
-      <div class="detail-head"><div class="section-heading"><p>04 / DRILL DOWN</p><h2 id="detail-title">项目拆解</h2></div><button data-action="portfolio">返回组合</button></div>
-      <div id="detail-body"></div>
-    </section>
-
-    <section class="evidence reveal" aria-labelledby="evidence-title">
-      <div class="section-heading"><p>05 / TRACE</p><h2 id="evidence-title">证据与未知</h2></div>
-      <div class="evidence-columns"><div><h3>Evidence refs</h3><ol id="evidence-list"></ol></div><div><h3>Unknown / conflict</h3><ul id="unknown-list"></ul></div></div>
-    </section>
-  </main>
-  <footer><span>POLYFORGE OVERVIEW V1</span><span id="observed">等待本次观察…</span></footer>
+  </div>
+  <dialog id="drawer" class="drawer"><div id="drawer-content"></div></dialog>
+  <dialog id="modal" class="modal"><div id="modal-content"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
   <script src="/app.js" defer></script>
 </body>
 </html>

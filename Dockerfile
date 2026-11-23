@@ -22,7 +22,8 @@ FROM alpine:3.22.2
 
 RUN apk add --no-cache ca-certificates git && \
     addgroup -S -g 10001 gateway && \
-    adduser -S -D -H -u 10001 -G gateway gateway
+    adduser -S -D -H -u 10001 -G gateway gateway && \
+    install -d -o 10001 -g 10001 -m 0700 /var/lib/polyforge-gateway
 
 COPY --from=build --chown=10001:10001 /out/polyforge-gateway /usr/local/bin/polyforge-gateway
 COPY --chown=10001:10001 configs/inventory.compose.example.json /etc/polyforge/inventory.json

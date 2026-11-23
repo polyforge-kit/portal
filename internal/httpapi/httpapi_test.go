@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/xt-line/polyforge-kit/gateway/internal/inventory"
 	"github.com/xt-line/polyforge-kit/gateway/internal/overview"
+	"github.com/xt-line/polyforge-kit/gateway/internal/pipeline"
 )
 
 type generatorFunc func(context.Context, *string) (overview.Overview, error)
@@ -114,4 +116,93 @@ func jsonEqual(a, b any) bool {
 	left, _ := json.Marshal(a)
 	right, _ := json.Marshal(b)
 	return string(left) == string(right)
+}
+
+func TestControlBoundaryAndPipelineREST(t *testing.T) {
+	store, err := pipeline.Open(t.TempDir(), []string{"portal"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generator := generatorFunc(func(context.Context, *string) (overview.Overview, error) { return overview.Overview{}, nil })
+	handler := NewWithOptions(Options{
+		Generator: generator,
+		Assets:    fstest.MapFS{"index.html": {Data: []byte("portal")}, "app.js": {Data: []byte("//")}, "styles.css": {Data: []byte("body{}")}},
+		Inventory: inventory.Config{Projects: []inventory.Project{{ProjectID: "portal", PMProjectKey: "PORTAL"}}},
+		Pipelines: store, ControlToken: "secret", AllowedHost: "127.0.0.1:8930",
+	})
+
+	request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8930/api/v1/control/bootstrap", nil)
+	request.Host, request.RemoteAddr = "127.0.0.1:8930", "127.0.0.1:43210"
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "secret") {
+		t.Fatalf("bootstrap: %d %s", response.Code, response.Body.String())
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8930/api/v1/control/bootstrap", nil)
+	request.Host, request.RemoteAddr = "evil.example", "127.0.0.1:43210"
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != 403 || !strings.Contains(response.Body.String(), "host_rejected") {
+		t.Fatalf("host boundary: %d %s", response.Code, response.Body.String())
+	}
+
+	body := `{"request_id":"put-1","pipeline_revision":1,"nodes":{"build":{"enabled":true,"target_id":"macos-electron","input_from":""},"test":{"enabled":true,"target_id":"macos-electron","input_from":"build"},"publish":{"enabled":false,"target_id":"macos-developer-id","input_from":"build"}}}`
+	request = httptest.NewRequest(http.MethodPut, "http://127.0.0.1:8930/api/v1/projects/portal/pipeline", strings.NewReader(body))
+	request.Host, request.RemoteAddr = "127.0.0.1:8930", "127.0.0.1:43210"
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-PolyForge-Control-Token", "secret")
+	request.Header.Set("Idempotency-Key", "put-1")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"revision":2`) {
+		t.Fatalf("pipeline put: %d %s", response.Code, response.Body.String())
+	}
+
+	request = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8930/api/v1/projects/portal/pipeline-runs", strings.NewReader(`{"project_id":"portal","pipeline_revision":2,"source_ref":"main","request_id":"run-1"}`))
+	request.Host, request.RemoteAddr = "127.0.0.1:8930", "127.0.0.1:43210"
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-PolyForge-Control-Token", "secret")
+	request.Header.Set("Idempotency-Key", "run-1")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != 201 || !strings.Contains(response.Body.String(), "unsupported_owner_idempotency") {
+		t.Fatalf("pipeline run: %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestControlMCPToolCatalogAnnotations(t *testing.T) {
+	store, err := pipeline.Open(t.TempDir(), []string{"portal"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := newControlMCP(store)
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true}))
+	defer httpServer.Close()
+	client := mcp.NewClient(&mcp.Implementation{Name: "control-test", Version: "1"}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: httpServer.URL, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	result, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"pipeline.get": "read", "pipeline.put": "write", "pipeline.start": "write", "pipeline.status": "read", "pipeline.list": "read"}
+	if len(result.Tools) != len(want) {
+		t.Fatalf("unexpected tools: %+v", result.Tools)
+	}
+	for _, tool := range result.Tools {
+		kind, ok := want[tool.Name]
+		if !ok || tool.Annotations == nil || !tool.Annotations.IdempotentHint {
+			t.Fatalf("unexpected tool: %+v", tool)
+		}
+		if kind == "read" && !tool.Annotations.ReadOnlyHint {
+			t.Fatalf("read tool annotation: %+v", tool)
+		}
+		if kind == "write" && (tool.Annotations.ReadOnlyHint || tool.Annotations.DestructiveHint == nil || *tool.Annotations.DestructiveHint) {
+			t.Fatalf("write tool annotation: %+v", tool)
+		}
+	}
 }

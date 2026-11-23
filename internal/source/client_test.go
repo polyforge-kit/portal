@@ -255,6 +255,20 @@ func TestSDKCallerWorksFromNestedMCPHandler(t *testing.T) {
 	}
 }
 
+func TestSDKCallerPreservesOwnerErrorCode(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "owner", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "test.status"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, map[string]any, error) {
+		return nil, nil, fmt.Errorf("job_not_found: missing job")
+	})
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true}))
+	defer httpServer.Close()
+	var output map[string]any
+	err := (&SDKCaller{}).Call(context.Background(), httpServer.URL, "test.status", map[string]any{}, &output)
+	if err == nil || ErrorCode(err) != "job_not_found" {
+		t.Fatalf("owner code was lost: %v", err)
+	}
+}
+
 func TestValueFreeContextPreservesCancellationAndDeadline(t *testing.T) {
 	type contextKey struct{}
 	deadline := time.Now().Add(time.Second)

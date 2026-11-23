@@ -74,6 +74,7 @@ services:
         condition: service_healthy
     command: ["-inventory", "/etc/polyforge/inventory.json", "-listen", "127.0.0.1:8930"]
     environment:
+      POLYFORGE_GATEWAY_DATA_DIR: /var/lib/polyforge-gateway
       GIT_CONFIG_COUNT: "4"
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: /repos/pm-platform
@@ -92,6 +93,8 @@ services:
     volumes:
       - ../:/repos:ro
       - ./configs/inventory.compose.example.json:/etc/polyforge/inventory.json:ro
+      - gateway-data:/var/lib/polyforge-gateway
 
 volumes:
   pm-postgres-data:
+  gateway-data:
