@@ -147,6 +147,10 @@ func ErrorCode(err error) string {
 	if err == nil {
 		return ""
 	}
+	var toolErr *ToolError
+	if errors.As(err, &toolErr) {
+		return toolErr.Code
+	}
 	text := err.Error()
 	if index := strings.IndexByte(text, ':'); index > 0 {
 		code := text[:index]

@@ -1,6 +1,9 @@
 package pipeline
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 const PipelineID = "delivery"
 
@@ -36,10 +39,12 @@ type Artifact struct {
 	Kind            string `json:"kind"`
 	ProducerService string `json:"producer_service"`
 	ProducerJobID   string `json:"producer_job_id"`
+	Name            string `json:"name"`
 	Path            string `json:"path"`
 	SizeBytes       int64  `json:"size_bytes"`
 	SHA256          string `json:"sha256"`
 	ContentType     string `json:"content_type"`
+	Version         string `json:"version,omitempty"`
 }
 
 type RunError struct {
@@ -49,15 +54,33 @@ type RunError struct {
 	ActiveJobID string `json:"active_job_id,omitempty"`
 }
 
+func (e *RunError) Error() string {
+	if e == nil {
+		return "pipeline owner error"
+	}
+	return e.Code + ": " + e.Message
+}
+
 type NodeRun struct {
-	NodeID       string    `json:"node_id"`
-	State        string    `json:"state"`
-	Stage        string    `json:"stage,omitempty"`
-	Service      string    `json:"service"`
-	ServiceJobID string    `json:"service_job_id,omitempty"`
-	Error        *RunError `json:"error,omitempty"`
-	Artifact     *Artifact `json:"artifact,omitempty"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	NodeID       string         `json:"node_id"`
+	TargetID     string         `json:"target_id"`
+	InputFrom    string         `json:"input_from"`
+	State        string         `json:"state"`
+	Stage        string         `json:"stage,omitempty"`
+	Service      string         `json:"service"`
+	ServiceJobID string         `json:"service_job_id,omitempty"`
+	Error        *RunError      `json:"error,omitempty"`
+	Artifact     *Artifact      `json:"artifact,omitempty"`
+	Result       map[string]any `json:"result,omitempty"`
+	Log          *LogSnapshot   `json:"log,omitempty"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+}
+
+type LogSnapshot struct {
+	Text      string `json:"text"`
+	NextAfter int64  `json:"next_after"`
+	EOF       bool   `json:"eof"`
+	Truncated bool   `json:"truncated"`
 }
 
 type Run struct {
@@ -91,3 +114,31 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
+
+type OwnerStartRequest struct {
+	TargetID  string
+	SourceRef string
+	Artifact  *Artifact
+	Version   string
+	RequestID string
+}
+
+type OwnerStartResult struct {
+	JobID string
+	State string
+}
+
+type OwnerStatus struct {
+	JobID string
+	State string
+	Stage string
+	Error *RunError
+}
+
+type Owner interface {
+	Start(context.Context, string, OwnerStartRequest) (OwnerStartResult, error)
+	Status(context.Context, string, string) (OwnerStatus, error)
+	Artifact(context.Context, string, string) (Artifact, error)
+	Report(context.Context, string) (map[string]any, error)
+	Log(context.Context, string, string, int64, int) (LogSnapshot, error)
+}

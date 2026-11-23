@@ -127,7 +127,7 @@ func (s *Store) PutDefinition(projectID string, request PutRequest) (Definition,
 	return next, nil
 }
 
-func (s *Store) Start(input RunInput, unsupported *RunError) (Run, bool, error) {
+func (s *Store) Start(input RunInput) (Run, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.projects[input.ProjectID] {
@@ -169,27 +169,10 @@ func (s *Store) Start(input RunInput, unsupported *RunError) (Run, bool, error) 
 		if !def.Enabled {
 			state = "skipped"
 		}
-		run.Nodes[nodeID] = &NodeRun{NodeID: nodeID, State: state, Service: nodeID, UpdatedAt: now}
+		run.Nodes[nodeID] = &NodeRun{NodeID: nodeID, TargetID: def.TargetID, InputFrom: def.InputFrom, State: state, Service: nodeID, UpdatedAt: now}
 	}
 	run.Nodes["build"].State = "running"
 	events := []Event{{Sequence: 1, RunID: run.RunID, At: now, Type: "run_started", State: "running"}}
-	if unsupported != nil {
-		run.State = "failed"
-		run.Error = unsupported
-		run.Nodes["build"].State = "failed"
-		run.Nodes["build"].Error = unsupported
-		events = append(events, Event{Sequence: int64(len(events) + 1), RunID: run.RunID, At: now, Type: "node_changed", NodeID: "build", State: "failed", Error: unsupported})
-		for _, nodeID := range []string{"test", "publish"} {
-			if run.Nodes[nodeID].State == "pending" {
-				run.Nodes[nodeID].State = "skipped"
-				run.Nodes[nodeID].Error = &RunError{Code: "upstream_not_succeeded", Message: "an upstream node did not succeed"}
-				events = append(events, Event{Sequence: int64(len(events) + 1), RunID: run.RunID, At: now, Type: "node_changed", NodeID: nodeID, State: "skipped", Error: run.Nodes[nodeID].Error})
-			}
-		}
-		run.UpdatedAt = now
-		run.FinishedAt = &now
-		events = append(events, Event{Sequence: int64(len(events) + 1), RunID: run.RunID, At: now, Type: "run_changed", State: "failed", Error: unsupported})
-	}
 	if err := s.writeRun(run); err != nil {
 		return Run{}, false, err
 	}

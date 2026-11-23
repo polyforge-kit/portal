@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -25,6 +26,21 @@ type Caller interface {
 
 type SDKCaller struct {
 	HTTPClient *http.Client
+}
+
+type ToolError struct {
+	Code        string `json:"code"`
+	Message     string `json:"message"`
+	ActiveJobID string `json:"active_job_id,omitempty"`
+}
+
+var activeJobIDPattern = regexp.MustCompile(`(?:^|[ ;,])active_job_id=([A-Za-z0-9][A-Za-z0-9._:-]{0,127})(?:$|[ ;,])`)
+
+func (e *ToolError) Error() string {
+	if e == nil {
+		return "owner tool error"
+	}
+	return e.Code + ": " + e.Message
 }
 
 type valueFreeContext struct {
@@ -69,8 +85,27 @@ func (c *SDKCaller) Call(ctx context.Context, endpoint, tool string, arguments m
 		return fmt.Errorf("source_unavailable: %w", err)
 	}
 	if result.IsError {
+		if result.StructuredContent != nil {
+			raw, marshalErr := json.Marshal(result.StructuredContent)
+			var toolErr ToolError
+			if marshalErr == nil && json.Unmarshal(raw, &toolErr) == nil && toolErr.Code != "" {
+				populateActiveJobID(&toolErr)
+				return &toolErr
+			}
+		}
 		for _, content := range result.Content {
 			if text, ok := content.(*mcp.TextContent); ok && strings.TrimSpace(text.Text) != "" {
+				var toolErr ToolError
+				if json.Unmarshal([]byte(text.Text), &toolErr) == nil && toolErr.Code != "" {
+					populateActiveJobID(&toolErr)
+					return &toolErr
+				}
+				parts := strings.SplitN(text.Text, ":", 2)
+				if len(parts) == 2 && stableCode(parts[0]) {
+					toolErr = ToolError{Code: parts[0], Message: strings.TrimSpace(parts[1])}
+					populateActiveJobID(&toolErr)
+					return &toolErr
+				}
 				return errors.New(text.Text)
 			}
 		}
@@ -84,6 +119,28 @@ func (c *SDKCaller) Call(ctx context.Context, endpoint, tool string, arguments m
 		return errors.New("contract_invalid: structuredContent does not match the owner contract")
 	}
 	return nil
+}
+
+func populateActiveJobID(toolErr *ToolError) {
+	if toolErr == nil || toolErr.ActiveJobID != "" {
+		return
+	}
+	match := activeJobIDPattern.FindStringSubmatch(toolErr.Message)
+	if len(match) == 2 {
+		toolErr.ActiveJobID = match[1]
+	}
+}
+
+func stableCode(value string) bool {
+	if value == "" || value[0] < 'a' || value[0] > 'z' {
+		return false
+	}
+	for _, char := range value {
+		if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 type LiveReader struct {

@@ -62,7 +62,7 @@ context.location.hash = '#delivery';
 vm.runInContext("state.projectId='portal'; route()", context);
 await new Promise(resolve => setImmediate(resolve));
 await new Promise(resolve => setImmediate(resolve));
-assert(elements.get('#view').innerHTML.includes('unsupported_owner_idempotency'), 'delivery compatibility boundary is missing');
+assert(elements.get('#view').innerHTML.includes('异步调用 owner'), 'delivery orchestration boundary is missing');
 assert(!/setInterval|demoJobs|mock/i.test(app), 'production app contains simulation machinery');
 assert(!/font-size\s*:[^;}]*vw/i.test(css), 'viewport-scaled font size is present');
 for (const id of ['view','project-scope','drawer','modal']) assert(html.includes(`id="${id}"`), `missing DOM anchor ${id}`);

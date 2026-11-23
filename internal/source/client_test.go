@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -266,6 +267,38 @@ func TestSDKCallerPreservesOwnerErrorCode(t *testing.T) {
 	err := (&SDKCaller{}).Call(context.Background(), httpServer.URL, "test.status", map[string]any{}, &output)
 	if err == nil || ErrorCode(err) != "job_not_found" {
 		t.Fatalf("owner code was lost: %v", err)
+	}
+}
+
+func TestSDKCallerPreservesStructuredOwnerErrorDetails(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "owner", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "build.start"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, map[string]any, error) {
+		result := &mcp.CallToolResult{StructuredContent: map[string]any{"code": "build_busy", "message": "another build is running", "active_job_id": "job-active"}}
+		result.SetError(errors.New(`{"code":"build_busy","message":"another build is running","active_job_id":"job-active"}`))
+		return result, nil, nil
+	})
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true}))
+	defer httpServer.Close()
+	var output map[string]any
+	err := (&SDKCaller{}).Call(context.Background(), httpServer.URL, "build.start", map[string]any{}, &output)
+	var toolErr *ToolError
+	if !errors.As(err, &toolErr) || toolErr.Code != "build_busy" || toolErr.ActiveJobID != "job-active" {
+		t.Fatalf("structured owner error was lost: %#v", err)
+	}
+}
+
+func TestSDKCallerExtractsActiveJobIDFromTextOwnerError(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "owner", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "test.start"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, map[string]any, error) {
+		return nil, nil, fmt.Errorf("test_busy: another test is already running; active_job_id=test-active")
+	})
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true}))
+	defer httpServer.Close()
+	var output map[string]any
+	err := (&SDKCaller{}).Call(context.Background(), httpServer.URL, "test.start", map[string]any{}, &output)
+	var toolErr *ToolError
+	if !errors.As(err, &toolErr) || toolErr.Code != "test_busy" || toolErr.ActiveJobID != "test-active" {
+		t.Fatalf("text owner error details were lost: %#v", err)
 	}
 }
 

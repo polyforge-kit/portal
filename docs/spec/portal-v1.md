@@ -26,11 +26,11 @@ Gateway binds only to an explicit loopback IP and must not be publicly deployed.
 
 The browser never submits repository paths, artifact paths, credentials, or commands. Logs are read through owner-owned bounded `build.log`, `test.log`, or `publish.log` MCP tools by validated job ID and byte cursor. Gateway does not open arbitrary evidence paths.
 
-## Current Compatibility
+## Owner Integration
 
-The current Build MCP facade lacks caller request-id idempotency and bounded `build.log`; Publish's current MCP facade also lacks the final request-id/log surface. Therefore Gateway records a truthful `unsupported_owner_idempotency` failed run before any owner start call. Enabled downstream nodes become `skipped/upstream_not_succeeded`. Test's newer request-id and bounded-log contract is readable, but cannot be orchestrated before Build succeeds safely.
+Gateway starts execution only after the run is durable, detached from the inbound request context. It calls `build.start`, polls `build.status`, validates and persists `build.artifact`, then conditionally performs the same start/status/result/log sequence for Test and Publish. Test consumes the exact Build artifact and records `test.report`; Publish consumes the same exact Build artifact plus the run version and records a separate signed artifact.
 
-This compatibility failure is expected production behavior until owner contracts land. It must never be replaced with an adapter that invents idempotency, a browser timer, demo job, fake success, latest-artifact lookup, or arbitrary path access.
+Owner tool errors retain their stable code rather than being flattened into `source_unavailable`; a supplied or encoded active job ID is retained for busy failures. Result and log retrieval use only the fixed owner MCP methods and known service job ID. No adapter may invent idempotency, a browser timer, demo job, fake success, latest-artifact lookup, or arbitrary path access.
 
 ## Portal
 

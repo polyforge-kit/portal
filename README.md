@@ -38,13 +38,15 @@ The default listener is `127.0.0.1:8930`. The startup-generated control token ex
 
 Mutation REST calls require `Content-Type: application/json`, `X-PolyForge-Control-Token`, and an `Idempotency-Key` exactly matching body `request_id`. Browser requests never submit repository paths, artifact paths, or commands. Job log reads call only the owner service's bounded `{service}.log` contract with a validated service/job ID and byte cursor; Gateway never opens an evidence path supplied by a browser.
 
-## Current Delivery Boundary
+## Delivery Orchestration
 
 Each inventory project has one `delivery` Pipeline. Its topology is fixed to Build, optional Test, optional Publish. The only accepted targets are `macos-electron` and `macos-developer-id`; there is no generic DAG, queue, cancel, retry, or resume operation.
 
-The current checked-in Build MCP facade still declares `build.start` non-idempotent and does not expose `request_id` or `build.log`. Because Build is always the first node, Gateway does not call that unsafe start contract. A Pipeline start is durably recorded as a failed run with `unsupported_owner_idempotency`, and enabled downstream nodes are marked `skipped/upstream_not_succeeded`. This is an explicit compatibility result, not simulated execution. Test already exposes request-id idempotency and bounded logs, but cannot be reached until Build satisfies the same contract. Publish's current facade also lacks those final control fields.
+Run creation is durable before execution leaves the HTTP request. Gateway then calls `build.start` with `<run_id>:build`, polls `build.status`, and persists the exact `build.artifact`. Enabled Test and Publish nodes receive only that artifact path and SHA-256, with deterministic `<run_id>:test` and `<run_id>:publish` request IDs. Publish also receives the validated run version and returns a separate signed artifact. Each owner is read through its bounded log contract; Test additionally persists `test.report`.
 
-The Portal can read real owner `list/status/artifact/report/log` responses that exist. Missing tools return `unsupported`; unavailable services and partial/truncated/unlinked/ambiguous/unknown facts remain visible. Team data remains `self_report`.
+Owner `state` and `stage` remain separate. Stable owner errors such as idempotency conflicts, invalid inputs, and service busy are retained; busy errors include the active owner job ID when supplied. Failed or interrupted nodes stop the chain and mark pending downstream nodes `skipped/upstream_not_succeeded`. Gateway never selects a latest artifact, resumes a run after restart, or cancels an independently created owner job.
+
+The Portal renders persisted Pipeline nodes, stages, errors, artifacts, reports, and bounded log snapshots, plus live owner `list/status/artifact/report/log` reads. Missing tools return `unsupported`; unavailable services and partial/truncated/unlinked/ambiguous/unknown facts remain visible. Team data remains `self_report`.
 
 ## Inventory
 

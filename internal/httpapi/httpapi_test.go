@@ -23,6 +23,10 @@ func (f generatorFunc) Run(ctx context.Context, id *string) (overview.Overview, 
 	return f(ctx, id)
 }
 
+type starterFunc func(pipeline.RunInput) (pipeline.Run, bool, error)
+
+func (f starterFunc) Start(input pipeline.RunInput) (pipeline.Run, bool, error) { return f(input) }
+
 func TestRESTAndMCPReturnSameSchema(t *testing.T) {
 	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	generator := generatorFunc(func(_ context.Context, id *string) (overview.Overview, error) {
@@ -128,7 +132,7 @@ func TestControlBoundaryAndPipelineREST(t *testing.T) {
 		Generator: generator,
 		Assets:    fstest.MapFS{"index.html": {Data: []byte("portal")}, "app.js": {Data: []byte("//")}, "styles.css": {Data: []byte("body{}")}},
 		Inventory: inventory.Config{Projects: []inventory.Project{{ProjectID: "portal", PMProjectKey: "PORTAL"}}},
-		Pipelines: store, ControlToken: "secret", AllowedHost: "127.0.0.1:8930",
+		Pipelines: store, Runner: starterFunc(func(input pipeline.RunInput) (pipeline.Run, bool, error) { return store.Start(input) }), ControlToken: "secret", AllowedHost: "127.0.0.1:8930",
 	})
 
 	request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8930/api/v1/control/bootstrap", nil)
@@ -166,7 +170,7 @@ func TestControlBoundaryAndPipelineREST(t *testing.T) {
 	request.Header.Set("Idempotency-Key", "run-1")
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != 201 || !strings.Contains(response.Body.String(), "unsupported_owner_idempotency") {
+	if response.Code != 201 || !strings.Contains(response.Body.String(), `"state":"running"`) {
 		t.Fatalf("pipeline run: %d %s", response.Code, response.Body.String())
 	}
 }
@@ -176,7 +180,7 @@ func TestControlMCPToolCatalogAnnotations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := newControlMCP(store)
+	server := newControlMCP(store, starterFunc(func(input pipeline.RunInput) (pipeline.Run, bool, error) { return store.Start(input) }))
 	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true}))
 	defer httpServer.Close()
 	client := mcp.NewClient(&mcp.Implementation{Name: "control-test", Version: "1"}, nil)

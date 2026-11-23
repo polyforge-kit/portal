@@ -49,11 +49,11 @@ func TestRunIdempotencyEventsAndRestartRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := RunInput{ProjectID: "portal", PipelineRevision: 1, SourceRef: "main", RequestID: "run-request-1"}
-	run, reused, err := store.Start(input, nil)
+	run, reused, err := store.Start(input)
 	if err != nil || reused || run.State != "running" {
 		t.Fatalf("unexpected start: %+v reused=%v err=%v", run, reused, err)
 	}
-	second, reused, err := store.Start(input, nil)
+	second, reused, err := store.Start(input)
 	if err != nil || !reused || second.RunID != run.RunID {
 		t.Fatalf("run retry failed: %+v reused=%v err=%v", second, reused, err)
 	}
@@ -64,13 +64,13 @@ func TestRunIdempotencyEventsAndRestartRecovery(t *testing.T) {
 	if _, err := store.PutDefinition("portal", PutRequest{RequestID: "put-after-run", PipelineRevision: definition.Revision, Nodes: definition.Nodes}); err != nil {
 		t.Fatal(err)
 	}
-	second, reused, err = store.Start(input, nil)
+	second, reused, err = store.Start(input)
 	if err != nil || !reused || second.RunID != run.RunID {
 		t.Fatalf("run retry after revision change failed: %+v reused=%v err=%v", second, reused, err)
 	}
 	changed := input
 	changed.SourceRef = "release/1.0"
-	_, _, err = store.Start(changed, nil)
+	_, _, err = store.Start(changed)
 	var apiErr *Error
 	if !errors.As(err, &apiErr) || apiErr.Code != "idempotency_conflict" {
 		t.Fatalf("expected conflict, got %v", err)
@@ -93,28 +93,6 @@ func TestRunIdempotencyEventsAndRestartRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(events) != 3 || events[0].Sequence != 1 || events[1].NodeID != "build" || events[1].State != "interrupted" || events[2].State != "interrupted" {
-		t.Fatalf("unexpected events: %+v", events)
-	}
-}
-
-func TestUnsupportedOwnerCreatesTruthfulFailedRun(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), "data"), []string{"portal"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reason := &RunError{Code: "unsupported_owner_idempotency", Message: "owner contract incomplete"}
-	run, _, err := store.Start(RunInput{ProjectID: "portal", PipelineRevision: 1, SourceRef: "main", RequestID: "unsupported-1"}, reason)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if run.State != "failed" || run.Nodes["build"].State != "failed" || run.Nodes["test"].State != "skipped" || run.Error.Code != reason.Code {
-		t.Fatalf("unexpected run: %+v", run)
-	}
-	events, err := store.Events(run.RunID, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 2 || events[0].Sequence != 2 || events[1].Sequence != 3 {
 		t.Fatalf("unexpected events: %+v", events)
 	}
 }

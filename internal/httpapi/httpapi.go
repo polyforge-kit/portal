@@ -31,9 +31,14 @@ type Options struct {
 	Assets       fs.FS
 	Inventory    inventory.Config
 	Pipelines    *pipeline.Store
+	Runner       PipelineStarter
 	Sources      source.PortalReader
 	ControlToken string
 	AllowedHost  string
+}
+
+type PipelineStarter interface {
+	Start(pipeline.RunInput) (pipeline.Run, bool, error)
 }
 
 type statusInput struct {
@@ -135,7 +140,11 @@ func NewWithOptions(options Options) http.Handler {
 				writeError(w, 400, "invalid_request", "body project_id must match the path")
 				return
 			}
-			value, reused, err := options.Pipelines.Start(input, unsupportedOwner())
+			if options.Runner == nil {
+				writeError(w, 503, "pipeline_unavailable", "pipeline runner is not configured")
+				return
+			}
+			value, reused, err := options.Runner.Start(input)
 			if err != nil {
 				writePipelineError(w, err)
 				return
@@ -171,7 +180,7 @@ func NewWithOptions(options Options) http.Handler {
 			items, err := options.Pipelines.Events(r.PathValue("run_id"), after)
 			writePipelineResult(w, map[string]any{"items": items}, err, 200)
 		})
-		control := newControlMCP(options.Pipelines)
+		control := newControlMCP(options.Pipelines, options.Runner)
 		controlHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return control }, &mcp.StreamableHTTPOptions{JSONResponse: true, Stateless: true})
 		mux.Handle("POST /control/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if guardMutation(w, r, options) {
@@ -191,11 +200,7 @@ func NewWithOptions(options Options) http.Handler {
 	return noStore(securityHeaders(mux))
 }
 
-func unsupportedOwner() *pipeline.RunError {
-	return &pipeline.RunError{Code: "unsupported_owner_idempotency", Message: "build.start does not yet expose the required request_id and bounded build.log contract"}
-}
-
-func newControlMCP(store *pipeline.Store) *mcp.Server {
+func newControlMCP(store *pipeline.Store, runner PipelineStarter) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "polyforge-gateway-control", Version: "0.2.0"}, nil)
 	read := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)}
 	write := &mcp.ToolAnnotations{ReadOnlyHint: false, IdempotentHint: true, DestructiveHint: boolPtr(false), OpenWorldHint: boolPtr(false)}
@@ -207,8 +212,11 @@ func newControlMCP(store *pipeline.Store) *mcp.Server {
 		value, err := store.PutDefinition(input.ProjectID, pipeline.PutRequest{RequestID: input.RequestID, PipelineRevision: input.PipelineRevision, Nodes: input.Nodes})
 		return nil, value, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "pipeline.start", Description: "Create a durable delivery run. Owner incompatibility is recorded as an explicit failure.", Annotations: write}, func(_ context.Context, _ *mcp.CallToolRequest, input pipelineStartInput) (*mcp.CallToolResult, pipeline.Run, error) {
-		value, _, err := store.Start(pipeline.RunInput{ProjectID: input.ProjectID, PipelineRevision: input.PipelineRevision, SourceRef: input.SourceRef, PublishVersion: input.PublishVersion, RequestID: input.RequestID}, unsupportedOwner())
+	mcp.AddTool(server, &mcp.Tool{Name: "pipeline.start", Description: "Create a durable delivery run and asynchronously execute the fixed owner chain.", Annotations: write}, func(_ context.Context, _ *mcp.CallToolRequest, input pipelineStartInput) (*mcp.CallToolResult, pipeline.Run, error) {
+		if runner == nil {
+			return nil, pipeline.Run{}, &pipeline.Error{Code: "pipeline_unavailable", Message: "pipeline runner is not configured", HTTPStatus: 503}
+		}
+		value, _, err := runner.Start(pipeline.RunInput{ProjectID: input.ProjectID, PipelineRevision: input.PipelineRevision, SourceRef: input.SourceRef, PublishVersion: input.PublishVersion, RequestID: input.RequestID})
 		return nil, value, err
 	})
 	mcp.AddTool(server, &mcp.Tool{Name: "pipeline.status", Description: "Read one durable pipeline run.", Annotations: read}, func(_ context.Context, _ *mcp.CallToolRequest, input pipelineStatusInput) (*mcp.CallToolResult, pipeline.Run, error) {

@@ -50,11 +50,12 @@ func main() {
 		log.Fatalf("startup failed: generate control token: %v", err)
 	}
 	liveSources := source.NewLiveReader(endpoints)
+	runner := pipeline.NewEngine(pipelines, liveSources)
 	service := &overview.Service{Inventory: config, Sources: liveSources, Git: &gitevidence.Git{}}
 	server := &http.Server{
 		Addr: *listenAddress,
 		Handler: httpapi.NewWithOptions(httpapi.Options{
-			Generator: service, Assets: webassets.Files, Inventory: config, Pipelines: pipelines,
+			Generator: service, Assets: webassets.Files, Inventory: config, Pipelines: pipelines, Runner: runner,
 			Sources: liveSources, ControlToken: controlToken, AllowedHost: *listenAddress,
 		}),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 125 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 30 * time.Second,
